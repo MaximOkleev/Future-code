@@ -21,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -124,7 +123,7 @@ private fun ReportCard(group: ReportGroup, clock: Clock) {
                     current -> "Текущий этап"
                     else -> "Будущий этап"
                 }
-                val color = if (task.completed) Color.Gray else MaterialTheme.colorScheme.onSurface
+                val color = if (task.completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
                 val weight = if (current) FontWeight.Bold else FontWeight.Normal
                 val decoration = if (task.completed) TextDecoration.LineThrough else TextDecoration.None
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {

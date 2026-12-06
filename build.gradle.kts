@@ -46,7 +46,7 @@ compose.desktop {
             packageName = "FutureCode"
             packageVersion = project.version.toString()
             description = "FutureCode goal planner"
-            modules("java.sql", "jdk.unsupported")
+            modules("java.sql", "jdk.unsupported", "jdk.localedata")
             windows {
                 menuGroup = "FutureCode"
                 shortcut = true
