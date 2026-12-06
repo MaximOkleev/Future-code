@@ -341,7 +341,20 @@ fun GoalsScreen(
                                 enabled = !busy && !cancelled && !closed,
                                 onClick = {
                                     confirmation = Confirmation("Удалить задачу?", "Удалить этап «${task.title}»?", destructive = true) {
-                                        taskService.delete(task.id).failure()
+                                        when (val deleted = taskService.delete(task.id)) {
+                                            is Outcome.Failure -> deleted.message
+                                            is Outcome.Success -> when (val latest = goalService.get(goal.id)) {
+                                                is Outcome.Failure -> latest.message
+                                                is Outcome.Success -> {
+                                                    if (goal.status != GoalStatus.COMPLETED &&
+                                                        latest.value.goal.status == GoalStatus.COMPLETED
+                                                    ) {
+                                                        onMessage("Цель достигнута. Отличная работа!")
+                                                    }
+                                                    null
+                                                }
+                                            }
+                                        }
                                     }
                                 },
                             ) { Text("Удалить") }

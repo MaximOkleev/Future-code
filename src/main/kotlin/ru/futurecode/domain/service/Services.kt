@@ -35,6 +35,7 @@ interface TaskService {
     suspend fun list(goalId: Long): Outcome<List<Task>>
     suspend fun create(goalId: Long, draft: TaskDraft): Outcome<Task>
     suspend fun update(id: Long, draft: TaskDraft): Outcome<Task>
+    suspend fun reschedule(id: Long, deadline: Instant): Outcome<Task>
     suspend fun delete(id: Long): Outcome<Unit>
     suspend fun copy(id: Long, draft: TaskDraft): Outcome<Task>
     suspend fun setCompleted(id: Long, completed: Boolean): Outcome<CompletionResult>

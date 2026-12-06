@@ -17,10 +17,40 @@ import ru.futurecode.domain.service.ErrorCode
 import ru.futurecode.domain.service.GoalUseCases
 import ru.futurecode.domain.service.Outcome
 import ru.futurecode.domain.service.TaskUseCases
+import ru.futurecode.domain.service.TaskService
 
 class ReminderUseCasesTest {
     private val now = Instant.parse("2026-12-05T12:00:00Z")
     private val clock = Clock.fixed(now, ZoneOffset.UTC)
+
+    @Test
+    fun `reschedule retains a concurrent rename at the domain boundary`(@TempDir directory: Path) = runBlocking {
+        SqliteStore.open(directory.resolve("concurrent.sqlite3"), clock).use { store ->
+            val fixture = fixture(store)
+            val base = TaskUseCases(store, clock)
+            suspend fun rename() {
+                store.write {
+                    val latest = tasks.find(fixture.first)!!
+                    tasks.update(latest.copy(title = "Новое название", description = "Новые детали"))
+                }
+            }
+            val interleaved = object : TaskService by base {
+                override suspend fun update(id: Long, draft: TaskDraft): Outcome<ru.futurecode.domain.model.Task> {
+                    rename()
+                    return base.update(id, draft)
+                }
+                override suspend fun reschedule(id: Long, deadline: Instant): Outcome<ru.futurecode.domain.model.Task> {
+                    rename()
+                    return base.reschedule(id, deadline)
+                }
+            }
+            val service = ReminderUseCases(store, interleaved, clock)
+            val moved = service.reschedule(fixture.first, now.plusSeconds(3700)).value()
+            assertEquals("Новое название", moved.title)
+            assertEquals("Новые детали", moved.description)
+            assertEquals(now.plusSeconds(3700), moved.deadline)
+        }
+    }
 
     @Test
     fun `T14 reminder appears on threshold and dismissal survives restart and threshold change`(@TempDir directory: Path) = runBlocking {

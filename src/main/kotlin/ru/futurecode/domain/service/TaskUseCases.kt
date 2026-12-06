@@ -27,12 +27,21 @@ class TaskUseCases(unitOfWork: UnitOfWork, private val clock: Clock) : TaskServi
 
     override suspend fun update(id: Long, draft: TaskDraft) = transaction.write {
         val stage = task(id)
+        updateStage(stage, draft)
+    }
+
+    override suspend fun reschedule(id: Long, deadline: Instant) = transaction.write {
+        val stage = task(id)
+        updateStage(stage, TaskDraft(stage.title, stage.description, deadline))
+    }
+
+    private fun RepositoryTransaction.updateStage(stage: Task, draft: TaskDraft): Task {
         val goal = goal(stage.goalId)
         goal.requireEditable()
         val stages = tasks.list(goal.id)
-        val index = stages.indexOfFirst { it.id == id }
+        val index = stages.indexOfFirst { it.id == stage.id }
         val validated = validateDraft(goal, draft, stages.getOrNull(index - 1), stages.getOrNull(index + 1))
-        stage.copy(title = validated.title, description = validated.description, deadline = validated.deadline)
+        return stage.copy(title = validated.title, description = validated.description, deadline = validated.deadline)
             .also(tasks::update)
     }
 

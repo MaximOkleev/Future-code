@@ -8,6 +8,7 @@ GoalDraft(title, description, deadline); TaskDraft(title, description, deadline)
 ## API домена
 GoalService: suspend list(), get(id), create(draft), update(id,draft), delete(id), copy(id,newDeadline), changeStatus(id,status).
 TaskService: suspend list(goalId), create(goalId,draft), update(id,draft), delete(id), copy(id,draft), setCompleted(id,completed).
+Уточнение реализации Core от 06.12.2026. TaskService также предоставляет reschedule(id,deadline), который читает актуальные название и описание и меняет только срок в одной транзакции. Напоминания используют этот метод. setCompleted возвращает CompletionResult(task,goalStatus,goalJustCompleted) для однократного сообщения при переходе в COMPLETED.
 StatisticsService: suspend report(goalId: Long? = null): List<ReportGroup>.
 ReminderService: suspend due(now), dismiss(id), reschedule(taskId,deadline), complete(taskId). Сигнатуры результатов: Outcome<T> = Success(value) | Failure(code,message); ошибки NOT_FOUND, INVALID_TITLE, INVALID_DEADLINE, INVALID_SEQUENCE, INVALID_STATUS, CONFLICT, STORAGE_ERROR. Core и Domain фиксируют точные Kotlin-интерфейсы до реализации.
 Repository: чтение целей и этапов, вставка/обновление/удаление, транзакционный UnitOfWork. Проверка и запись в одной транзакции. Не отдавать Exposed Entity наружу. После успешной записи публиковать событие изменения для обновления экранов.

@@ -6,7 +6,6 @@ import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import ru.futurecode.data.ReminderPersistence
 import ru.futurecode.data.SqliteStore
-import ru.futurecode.domain.model.TaskDraft
 import ru.futurecode.domain.service.ErrorCode
 import ru.futurecode.domain.service.Outcome
 import ru.futurecode.domain.service.ReminderService
@@ -32,14 +31,7 @@ class ReminderUseCases(
         }
     }
 
-    override suspend fun reschedule(taskId: Long, deadline: Instant) = safely {
-        val task = store.read { this.tasks.find(taskId) }
-        if (task == null) {
-            Outcome.Failure(ErrorCode.NOT_FOUND, "Задача не найдена.")
-        } else {
-            tasks.update(taskId, TaskDraft(task.title, task.description, deadline))
-        }
-    }
+    override suspend fun reschedule(taskId: Long, deadline: Instant) = tasks.reschedule(taskId, deadline)
 
     override suspend fun complete(taskId: Long) = tasks.setCompleted(taskId, true)
 
