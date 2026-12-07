@@ -7,7 +7,7 @@ plugins {
     id("org.jetbrains.compose") version "1.9.3"
 }
 
-version = "1.2.0"
+version = "1.3.0"
 
 kotlin {
     jvmToolchain(21)
@@ -48,6 +48,7 @@ compose.desktop {
             description = "FutureCode goal planner"
             modules("java.sql", "jdk.unsupported", "jdk.localedata")
             windows {
+                iconFile.set(project.file("src/main/resources/futurecode.ico"))
                 menuGroup = "FutureCode"
                 shortcut = true
                 upgradeUuid = "2ee145f6-822c-42d2-b10f-29efd473baa3"

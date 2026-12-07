@@ -2,13 +2,13 @@ package ru.futurecode.data
 
 import java.time.Duration
 import java.time.Instant
-import org.jetbrains.exposed.sql.ResultRow
 import org.jetbrains.exposed.sql.Table
 import org.jetbrains.exposed.sql.insertIgnore
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.update
 import ru.futurecode.domain.model.GoalStatus
 import ru.futurecode.domain.model.Reminder
+import ru.futurecode.domain.model.Task
 import ru.futurecode.notifications.ReminderEntry
 import ru.futurecode.notifications.ReminderState
 import ru.futurecode.notifications.reminderState
@@ -31,10 +31,20 @@ class ReminderPersistence(private val store: SqliteStore) {
     suspend fun synchronize(now: Instant, lead: Duration): List<ReminderEntry> = store.writeTransaction(notify = false) {
         require(!lead.isNegative)
         val latest = now.plus(lead)
-        val goals = SqliteRepositories.goals.list()
-        val taskMap = goals.flatMap { goal -> SqliteRepositories.tasks.list(goal.id).map { task -> task.id to (goal to task) } }.toMap()
-        val generations = Tasks.selectAll().associate { it[Tasks.id] to it[Tasks.reminderGeneration] }
-        val existing = Reminders.selectAll().toList().groupBy { Triple(it[Reminders.taskId], it[Reminders.deadlineSnapshot], it[Reminders.generation]) }
+        val goals = SqliteRepositories.goals.list().associateBy { it.id }
+        val taskRows = Tasks.selectAll().toList()
+        val generations = taskRows.associate { it[Tasks.id] to it[Tasks.reminderGeneration] }
+        val taskMap = taskRows.mapNotNull { row ->
+            val goal = goals[row[Tasks.goalId]] ?: return@mapNotNull null
+            val task = Task(
+                id = row[Tasks.id], goalId = row[Tasks.goalId], title = row[Tasks.title],
+                description = row[Tasks.description], deadline = Instant.ofEpochMilli(row[Tasks.deadline]),
+                position = row[Tasks.position], completed = row[Tasks.completed],
+                completedAt = row[Tasks.completedAt]?.let(Instant::ofEpochMilli),
+            )
+            task.id to (goal to task)
+        }.toMap()
+        val existing = Reminders.selectAll().map { Triple(it[Reminders.taskId], it[Reminders.deadlineSnapshot], it[Reminders.generation]) }.toSet()
         taskMap.values.forEach { (goal, task) ->
             val generation = generations.getValue(task.id)
             val key = Triple(task.id, task.deadline.toEpochMilli(), generation)
@@ -42,17 +52,14 @@ class ReminderPersistence(private val store: SqliteStore) {
                 Reminders.insertIgnore {
                     it[taskId] = task.id
                     it[deadlineSnapshot] = task.deadline.toEpochMilli()
-                    it[remindAt] = task.deadline.minus(lead).toEpochMilli() + generation
+                    it[remindAt] = task.deadline.minus(lead).toEpochMilli()
                     it[dismissedAt] = null
                     it[snoozedUntil] = null
                     it[Reminders.generation] = generation
                 }
             }
         }
-        Reminders.selectAll().toList()
-            .groupBy { Triple(it[Reminders.taskId], it[Reminders.deadlineSnapshot], it[Reminders.generation]) }
-            .values.mapNotNull { rows ->
-                val row = canonical(rows)
+        Reminders.selectAll().mapNotNull { row ->
                 val (goal, task) = taskMap[row[Reminders.taskId]] ?: return@mapNotNull null
                 val snapshot = Instant.ofEpochMilli(row[Reminders.deadlineSnapshot])
                 val dismissed = row[Reminders.dismissedAt]?.let(Instant::ofEpochMilli)
@@ -65,10 +72,6 @@ class ReminderPersistence(private val store: SqliteStore) {
                 )
             }.sortedWith(compareBy<ReminderEntry>({ it.state != ReminderState.PENDING }, { it.reminder.deadlineSnapshot }, { it.reminder.id }))
     }
-
-    private fun canonical(rows: List<ResultRow>): ResultRow = rows.minWithOrNull(
-        compareBy<ResultRow>({ it[Reminders.dismissedAt] == null }, { it[Reminders.snoozedUntil] == null }, { it[Reminders.id] }),
-    )!!
 
     suspend fun dismiss(id: Long, now: Instant): Boolean = store.writeTransaction(notify = false) {
         val row = Reminders.selectAll().where { Reminders.id eq id }.singleOrNull() ?: return@writeTransaction false

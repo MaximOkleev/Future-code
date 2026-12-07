@@ -24,6 +24,8 @@ import ru.futurecode.core.navigation.Navigator
 import ru.futurecode.core.navigation.Screen
 import ru.futurecode.data.SqliteStore
 import ru.futurecode.data.BackupService
+import ru.futurecode.data.DatabaseSession
+import ru.futurecode.data.RestoreService
 import ru.futurecode.data.defaultDatabasePath
 import ru.futurecode.domain.model.Reminder
 import ru.futurecode.domain.service.*
@@ -48,25 +50,33 @@ fun AppRoot(navigator: Navigator, clock: Clock) {
     var store by remember { mutableStateOf<SqliteStore?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var retry by remember { mutableIntStateOf(0) }
+    var startupNotice by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(retry) {
         error = null
         var opened: SqliteStore? = null
+        var session: DatabaseSession? = null
         try {
+            session = DatabaseSession.acquire(applicationDataPath())
+            val restore = RestoreService(applicationDataPath(), clock)
+            startupNotice = try {
+                if (restore.applyPending()) "Данные восстановлены. Предыдущая база сохранена: ${restore.recovery.fileName}" else null
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { "Восстановление не выполнено. Проверьте копию и закройте другие экземпляры. В настройках можно отменить восстановление." }
             opened = SqliteStore.open(applicationDataPath(), clock)
             store = opened
             awaitCancellation()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            error = "Не удалось открыть данные приложения. Проверьте доступ к папке данных и свободное место."
+            error = "Не удалось открыть данные. Проверьте доступ к папке, свободное место и не открыто ли приложение в другом окне."
         } finally {
             store = null
-            opened?.close()
+            try { opened?.close() } finally { session?.close() }
         }
     }
     val ready = store
     if (ready != null) {
-        ConnectedApp(ready, navigator, clock)
+        ConnectedApp(ready, navigator, clock, startupNotice)
     } else {
         FutureCodeTheme {
             Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -82,9 +92,12 @@ fun AppRoot(navigator: Navigator, clock: Clock) {
 }
 
 @Composable
-private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock) {
+private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock, startupNotice: String?) {
     val goals = remember(store) { GoalUseCases(store, clock) }
     val tasks = remember(store) { TaskUseCases(store, clock) }
+    val templates = remember(store) { GoalTemplateUseCases(store, clock) }
+    val restore = remember(store) { RestoreService(applicationDataPath(), clock) }
+    val modalGate = remember { ModalGate() }
     val statistics = remember(store) { StatisticsUseCases(store) }
     val reminders = remember(store) { ReminderUseCases(store, tasks, clock) }
     val snackbar = remember { SnackbarHostState() }
@@ -105,7 +118,18 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock)
     var centerError by remember { mutableStateOf<String?>(null) }
     var notificationNow by remember { mutableStateOf(clock.instant()) }
     val shown = remember(store) { mutableSetOf<Long>() }
-    val message: (String) -> Unit = { scope.launch { snackbar.showSnackbar(it) } }
+    var restorePending by remember(store) { mutableStateOf(restore.isPending()) }
+    var restoreCandidate by remember { mutableStateOf<Path?>(null) }
+    var achievementOpen by remember { mutableStateOf(false) }
+    val message: (String) -> Unit = { value ->
+        if (value == "Цель достигнута. Отличная работа!") {
+            notification?.let { shown.remove(it.id) }
+            notification = null
+            achievementOpen = true
+        }
+        else scope.launch { snackbar.showSnackbar(value) }
+    }
+    LaunchedEffect(startupNotice) { startupNotice?.let { snackbar.showSnackbar(it) } }
     val openGoal: (Long) -> Unit = {
         request = GoalOpenRequest(it)
         navigator.open(Screen.GOALS)
@@ -135,6 +159,8 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock)
                     if (backup) ".sqlite3" else ".csv",
                 ) ?: return@launch
                 ensureExportDestination(target, applicationDataPath())
+                ensureExportDestination(target, restore.pending)
+                ensureExportDestination(target, restore.recovery)
                 val save: suspend () -> Unit = if (backup) {
                     { BackupService(applicationDataPath()).save(target) }
                 } else {
@@ -152,9 +178,45 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock)
             finally { choosingFile = false }
         }
     }
+    fun selectRestore() {
+        if (savingFile || choosingFile || pendingSave != null || restoreCandidate != null || restorePending) return
+        choosingFile = true
+        scope.launch {
+            try { restoreCandidate = chooseRestoreFile() }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { message("Не удалось выбрать резервную копию.") }
+            finally { choosingFile = false }
+        }
+    }
+    fun stageRestore(path: Path) {
+        if (savingFile) return
+        savingFile = true
+        scope.launch {
+            try {
+                restore.stage(path)
+                restorePending = true
+                message("Копия проверена. Перезапустите приложение для восстановления.")
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { message("Не удалось подготовить восстановление. Проверьте, что это резервная копия FutureCode.") }
+            finally { savingFile = false }
+        }
+    }
+    fun cancelRestore() {
+        if (savingFile) return
+        savingFile = true
+        scope.launch {
+            try { restore.cancel(); restorePending = false; message("Восстановление отменено.") }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { message("Не удалось отменить восстановление.") }
+            finally { savingFile = false }
+        }
+    }
     fun refresh() { poll++ }
+    LaunchedEffect(modalGate.blocked, achievementOpen, request, restoreCandidate, choosingFile, savingFile) {
+        if (!modalGate.blocked && !achievementOpen && request == null && restoreCandidate == null && !choosingFile && !savingFile) refresh()
+    }
     fun openCenter() {
-        if (notificationBusy || reschedule != null) return
+        if (notificationBusy || reschedule != null || modalGate.blocked || achievementOpen || restoreCandidate != null || request != null || pendingSave != null || choosingFile || savingFile) return
         entries.filter { it.state == ReminderState.PENDING }.forEach { shown.add(it.reminder.id) }
         notification = null
         notificationError = null
@@ -204,7 +266,7 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock)
                         if (!notificationBusy && reschedule == null) {
                             val old = notification
                             val retained = due.firstOrNull { it.id == old?.id }
-                            val candidate = retained ?: if (old == null && !centerOpen && !choosingFile && pendingSave == null && !savingFile) due.firstOrNull { it.id !in shown } else null
+                            val candidate = retained ?: if (old == null && !centerOpen && !choosingFile && pendingSave == null && !savingFile && !modalGate.blocked && !achievementOpen && request == null && restoreCandidate == null) due.firstOrNull { it.id !in shown } else null
                             if (candidate?.id != old?.id) notificationError = null
                             notification = candidate
                             candidate?.let { shown.add(it.id) }
@@ -217,26 +279,39 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock)
             }
         } finally { centerLoading = false }
     }
-    AppShell(navigator, theme, snackbar, pendingNotifications = entries.count { it.state == ReminderState.PENDING }, onNotifications = ::openCenter) { screen ->
-        when (screen) {
-            Screen.DASHBOARD -> DashboardScreen(goals, tasks, clock, store.changes, openGoal)
-            Screen.GOALS -> GoalsScreen(goals, tasks, clock, store.changes, request, {
-                if (request == it) request = null
-            }, message)
-            Screen.STATISTICS -> StatisticsScreen(statistics, clock, store.changes)
-            Screen.CALENDAR -> CalendarScreen(goals, tasks, clock, store.changes, openGoal)
-            Screen.HISTORY -> HistoryScreen(goals, tasks, clock, store.changes, openGoal)
-            Screen.SETTINGS -> HybridSettingsScreen(store, theme, { value ->
-                scope.launch {
-                    try {
-                        store.setSetting("theme", value.name)
-                        theme = value
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) { message("Не удалось сохранить тему.") }
-                }
-            }, ::refresh, { selectFile(false) }, { selectFile(true) }, savingFile || choosingFile || pendingSave != null, message)
+    CompositionLocalProvider(LocalModalGate provides modalGate) {
+        AppShell(navigator, theme, snackbar, pendingNotifications = entries.count { it.state == ReminderState.PENDING }, onNotifications = ::openCenter) { screen ->
+            when (screen) {
+                Screen.DASHBOARD -> DashboardScreen(goals, tasks, clock, store.changes, openGoal)
+                Screen.GOALS -> GoalsScreen(goals, tasks, clock, store.changes, request, {
+                    if (request == it) request = null
+                }, message, templates)
+                Screen.STATISTICS -> StatisticsScreen(statistics, clock, store.changes)
+                Screen.CALENDAR -> CalendarScreen(goals, tasks, clock, store.changes, openGoal)
+                Screen.HISTORY -> HistoryScreen(goals, tasks, clock, store.changes, openGoal)
+                Screen.SETTINGS -> HybridSettingsScreen(store, theme, { value ->
+                    scope.launch {
+                        try {
+                            store.setSetting("theme", value.name)
+                            theme = value
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) { message("Не удалось сохранить тему.") }
+                    }
+                }, ::refresh, { selectFile(false) }, { selectFile(true) }, savingFile || choosingFile || pendingSave != null || restoreCandidate != null, message, restorePending, ::selectRestore, ::cancelRestore)
+            }
         }
+    }
+    restoreCandidate?.let { path ->
+        FutureCodeTheme(theme) {
+            ConfirmDialog("Восстановить данные?", "${path.fileName}\n\nПри следующем запуске текущие цели, задачи и настройки будут заменены данными из этой копии. Предыдущая база будет сохранена отдельно.", { restoreCandidate = null }, {
+                restoreCandidate = null
+                stageRestore(path)
+            }, confirmLabel = "Подготовить восстановление", destructive = true)
+        }
+    }
+    if (achievementOpen && !modalGate.blocked && notification == null && reschedule == null && !centerOpen && pendingSave == null && restoreCandidate == null && !choosingFile && !savingFile) {
+        FutureCodeTheme(theme) { AchievementDialog { achievementOpen = false } }
     }
     pendingSave?.let { request ->
         FutureCodeTheme(theme) {
@@ -262,7 +337,7 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock)
         }
     }
     val current = notification
-    if (current != null && reschedule == null && !centerOpen) {
+    if (current != null && reschedule == null && !centerOpen && !modalGate.blocked && !achievementOpen && restoreCandidate == null && pendingSave == null && !choosingFile && !savingFile) {
         FutureCodeTheme(theme) {
             ReminderDialog(
                 reminder = current,
@@ -330,7 +405,7 @@ private fun RescheduleDialog(deadline: Instant, clock: Clock, onDismiss: () -> U
             }
         }
     }, isSaving = busy, error = error) {
-        DeadlineFields(input, { input = it; errors = null }, enabled = !busy, errors = errors)
+        DeadlineFields(input, { input = it; errors = null }, enabled = !busy, errors = errors, zone = clock.zone)
     }
 }
 

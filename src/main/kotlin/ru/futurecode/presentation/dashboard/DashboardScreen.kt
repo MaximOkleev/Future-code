@@ -151,6 +151,8 @@ fun DashboardScreen(
                 }
             }
 
+            if (!loading || details.isNotEmpty()) ActivityCard(details, now, clock.zone)
+
             SectionHeading("Ближайшие этапы", "${stages.size} осталось")
             if (!loading && stages.isEmpty() && error == null) {
                 EmptyState("Ближайших этапов нет", "Задачи активных целей появятся здесь.")

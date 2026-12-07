@@ -63,6 +63,7 @@ import ru.futurecode.domain.model.GoalStatus
 import ru.futurecode.domain.model.Task
 import ru.futurecode.domain.model.TaskDraft
 import ru.futurecode.domain.service.GoalService
+import ru.futurecode.domain.service.GoalTemplateUseCases
 import ru.futurecode.domain.service.Outcome
 import ru.futurecode.domain.service.TaskService
 import ru.futurecode.presentation.components.ConfirmDialog
@@ -98,6 +99,7 @@ fun GoalsScreen(
     openRequest: GoalOpenRequest?,
     onRequestHandled: (GoalOpenRequest) -> Unit,
     onMessage: (String) -> Unit,
+    templates: GoalTemplateUseCases? = null,
 ) {
     var goals by remember { mutableStateOf<List<Goal>>(emptyList()) }
     var summaries by remember { mutableStateOf<Map<Long, GoalDetails>>(emptyMap()) }
@@ -111,6 +113,8 @@ fun GoalsScreen(
     var ascending by remember { mutableStateOf(true) }
     var editor by remember { mutableStateOf<ItemEditor?>(null) }
     var editorError by remember { mutableStateOf<String?>(null) }
+    var templateOpen by remember { mutableStateOf(false) }
+    var templateError by remember { mutableStateOf<String?>(null) }
     var copying by remember { mutableStateOf<Goal?>(null) }
     var confirmation by remember { mutableStateOf<Confirmation?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -246,7 +250,8 @@ fun GoalsScreen(
                     }
                     Button(enabled = !busy, onClick = { createGoal() }) { Text("+ Создать цель") }
                 }
-                FormField(query, { query = it }, "Поиск целей", Modifier.fillMaxWidth())
+                if (templates != null) OutlinedButton(enabled = !busy, onClick = { templateError = null; templateOpen = true }) { Text("Создать из шаблона") }
+                FormField(query, { query = it }, "Поиск целей и этапов", Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SelectField(
                         label = "Статус",
@@ -267,7 +272,8 @@ fun GoalsScreen(
                 }
                 val filtered = goals.filter {
                     (statusFilter == null || it.status == statusFilter) &&
-                        (it.title.contains(query, ignoreCase = true) || it.description.contains(query, ignoreCase = true))
+                        (it.title.contains(query, ignoreCase = true) || it.description.contains(query, ignoreCase = true) ||
+                            summaries[it.id]?.tasks?.any { task -> task.title.contains(query, ignoreCase = true) || task.description.contains(query, ignoreCase = true) } == true)
                 }.let { if (ascending) it.sortedBy(Goal::deadline) else it.sortedByDescending(Goal::deadline) }
                 Text("Найдено: ${filtered.size}", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                 if (loading && goals.isEmpty()) CircularProgressIndicator()
@@ -407,6 +413,21 @@ fun GoalsScreen(
         }
     }
 
+    if (templateOpen && templates != null) {
+        TemplateDialog(clock, busy, templateError, onDismiss = { if (!busy) templateOpen = false }) { template, name, due ->
+            if (!busy) {
+                busy = true
+                scope.launch {
+                    try {
+                        when (val result = templates.create(template, name, due)) {
+                            is Outcome.Success -> { templateOpen = false; selectedId = result.value.goal.id; revision++ }
+                            is Outcome.Failure -> templateError = result.message
+                        }
+                    } finally { busy = false }
+                }
+            }
+        }
+    }
     val activeEditor = editor
     if (activeEditor != null) {
         ItemEditorDialog(
@@ -641,7 +662,7 @@ private fun GoalCopyDialog(
         },
     ) {
         Text("Копия «${goal.title}» получит статус «Создана». Отметки выполнения сбросятся, сроки этапов сдвинутся на разницу сроков целей.")
-        DeadlineFields(input, { input = it }, enabled = !busy, errors = if (attempted) resolution as? DeadlineResolution.Invalid else null)
+        DeadlineFields(input, { input = it }, enabled = !busy, errors = if (attempted) resolution as? DeadlineResolution.Invalid else null, zone = clock.zone)
     }
 }
 

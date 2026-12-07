@@ -54,6 +54,9 @@ internal fun HybridSettingsScreen(
     onBackup: () -> Unit,
     savingFile: Boolean,
     message: (String) -> Unit,
+    restorePending: Boolean = false,
+    onRestore: () -> Unit = {},
+    onCancelRestore: () -> Unit = {},
 ) {
     var minutes by remember(store) { mutableStateOf(60L) }
     var savingInterval by remember(store) { mutableStateOf(false) }
@@ -132,6 +135,14 @@ internal fun HybridSettingsScreen(
                     ExportSettings(onExport, savingFile, Modifier.fillMaxWidth())
                     BackupSettings(onBackup, savingFile, Modifier.fillMaxWidth())
                 }
+            }
+        }
+        SettingsCard("Восстановление данных", "Выберите резервную копию. Замена произойдёт при следующем запуске; перед ней сохранится предыдущая база.", UtilityGlyph.BACKUP, colors.secondary) {
+            if (restorePending) {
+                Text("Восстановление запланировано. Закройте приложение и откройте его снова.", color = colors.primary)
+                OutlinedButton(onClick = onCancelRestore, enabled = !savingFile) { Text("Отменить восстановление") }
+            } else {
+                OutlinedButton(onClick = onRestore, enabled = !savingFile) { Text("Выбрать резервную копию") }
             }
         }
         SettingsCard("Папка данных", "SQLite хранит цели, этапы и настройки на этом компьютере.", UtilityGlyph.FOLDER, colors.secondary) {

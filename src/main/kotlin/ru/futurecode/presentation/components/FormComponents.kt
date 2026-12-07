@@ -73,6 +73,7 @@ fun <T> SelectField(
     enabled: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    GuardModal(expanded && enabled)
     Box(modifier) {
         OutlinedButton(
             onClick = { expanded = true },
@@ -110,6 +111,7 @@ fun FormDialog(
     error: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    GuardModal()
     val colors = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
@@ -152,6 +154,7 @@ fun ConfirmDialog(
     confirmLabel: String = "Подтвердить",
     destructive: Boolean = false,
 ) {
+    GuardModal()
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,

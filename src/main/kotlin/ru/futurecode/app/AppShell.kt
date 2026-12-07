@@ -37,6 +37,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import ru.futurecode.presentation.components.LocalModalGate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -74,10 +83,25 @@ fun AppShell(
     },
 ) {
     val screen by navigator.screen.collectAsState()
+    val modalGate = LocalModalGate.current
     var manuallyCollapsed by remember { mutableStateOf(false) }
     FutureCodeTheme(themeMode) {
         val colors = MaterialTheme.colorScheme
-        Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
+        Surface(modifier = Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+            if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed || event.isAltPressed || event.isShiftPressed || modalGate?.blocked == true) false
+            else {
+                val target = when (event.key) {
+                    Key.One -> Screen.DASHBOARD
+                    Key.Two -> Screen.GOALS
+                    Key.Three -> Screen.STATISTICS
+                    Key.Four -> Screen.CALENDAR
+                    Key.Five -> Screen.HISTORY
+                    Key.Six -> Screen.SETTINGS
+                    else -> null
+                }
+                if (target != null) { navigator.open(target); true } else false
+            }
+        }, color = colors.background) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val compact = maxWidth < 860.dp
                 val collapsed = compact || manuallyCollapsed
