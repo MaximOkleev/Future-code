@@ -21,6 +21,20 @@ enum class ErrorCode {
 
 interface GoalService {
     suspend fun list(): Outcome<List<Goal>>
+    suspend fun listDetails(): Outcome<List<GoalDetails>> {
+        val all = when (val result = list()) {
+            is Outcome.Success -> result.value
+            is Outcome.Failure -> return result
+        }
+        val details = mutableListOf<GoalDetails>()
+        for (goal in all) {
+            when (val result = get(goal.id)) {
+                is Outcome.Success -> details += result.value
+                is Outcome.Failure -> return result
+            }
+        }
+        return Outcome.Success(details)
+    }
     suspend fun get(id: Long): Outcome<GoalDetails>
     suspend fun create(draft: GoalDraft): Outcome<Goal>
     suspend fun update(id: Long, draft: GoalDraft): Outcome<Goal>

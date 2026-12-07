@@ -27,12 +27,20 @@ class GoalTemplateUseCasesTest {
                 assertEquals(GoalStatus.CREATED, details.goal.status)
                 assertEquals(0, details.progress)
                 assertEquals(template.stages, details.tasks.map { it.title })
+                val preview = (previewTemplate(template, deadline, clock) as Outcome.Success).value
+                assertEquals(preview.map { it.deadline }, details.tasks.map { it.deadline })
                 assertTrue(details.tasks.all { !it.completed && it.goalId == details.goal.id })
                 assertTrue(details.tasks.zipWithNext().all { (a,b) -> a.deadline < b.deadline })
                 assertEquals(deadline, details.tasks.last().deadline)
                 assertEquals(details, (GoalUseCases(store, clock).get(details.goal.id) as Outcome.Success).value)
             }
         }
+    }
+
+    @Test
+    fun `preview rejects short deadlines and unknown templates`() {
+        assertEquals(ErrorCode.INVALID_DEADLINE, (previewTemplate(goalTemplates.first(), now.plusSeconds(60), clock) as Outcome.Failure).code)
+        assertEquals(ErrorCode.CONFLICT, (previewTemplate(GoalTemplate("Неизвестный", "", listOf("Этап")), now.plusSeconds(14 * 86400L), clock) as Outcome.Failure).code)
     }
 
     @Test

@@ -185,18 +185,11 @@ fun GoalsScreen(
             loadError = null
             val id = selectedId
             if (id == null) {
-                when (val result = goalService.list()) {
+                when (val result = goalService.listDetails()) {
                     is Outcome.Failure -> loadError = result.message
                     is Outcome.Success -> {
-                        val loaded = mutableMapOf<Long, GoalDetails>()
-                        for (goal in result.value) {
-                            when (val item = goalService.get(goal.id)) {
-                                is Outcome.Success -> loaded[goal.id] = item.value
-                                is Outcome.Failure -> loadError = item.message
-                            }
-                        }
-                        goals = result.value.map { loaded[it.id]?.goal ?: it }
-                        summaries = loaded.toMap()
+                        goals = result.value.map { it.goal }
+                        summaries = result.value.associateBy { it.goal.id }
                     }
                 }
             } else {

@@ -18,22 +18,38 @@ public val goalTemplates = listOf(
     GoalTemplate("Прочитать книгу", "Осмысленное чтение с итоговой рефлексией.", listOf("Выбрать книгу", "Составить график чтения", "Прочитать первую половину", "Закончить чтение", "Записать основные выводы")),
 )
 
+internal fun templateDrafts(template: GoalTemplate, deadline: Instant, clock: Clock): List<TaskDraft> {
+    val end = deadline.databasePrecision()
+    if (template !in goalTemplates) reject(ErrorCode.CONFLICT, "Неизвестный шаблон.")
+    val today = LocalDate.now(clock)
+    val lastDay = end.atZone(clock.zone).toLocalDate()
+    val firstDay = lastDay.minusDays((template.stages.size - 1).toLong())
+    if (!firstDay.isAfter(today)) reject(ErrorCode.INVALID_DEADLINE, "Выберите срок не раньше чем через ${template.stages.size} дней.")
+    val drafts = template.stages.mapIndexed { index, stage ->
+        val due = if (index == template.stages.lastIndex) end else firstDay.plusDays(index.toLong()).atTime(LocalTime.of(18, 0)).atZone(clock.zone).toInstant().databasePrecision()
+        TaskDraft(stage, "", due)
+    }
+    if (drafts.zipWithNext().any { (a, b) -> a.deadline >= b.deadline } || drafts.any { it.deadline > end }) reject(ErrorCode.INVALID_DEADLINE, "Не удалось распределить сроки этапов.")
+    return drafts
+}
+
+fun previewTemplate(template: GoalTemplate, deadline: Instant, clock: Clock): Outcome<List<TaskDraft>> = try {
+    Outcome.Success(templateDrafts(template, deadline, clock))
+} catch (failure: DomainRejection) {
+    Outcome.Failure(failure.code, checkNotNull(failure.message))
+} catch (_: java.time.DateTimeException) {
+    Outcome.Failure(ErrorCode.INVALID_DEADLINE, "Дата находится за пределами поддерживаемого диапазона.")
+} catch (_: ArithmeticException) {
+    Outcome.Failure(ErrorCode.INVALID_DEADLINE, "Дата находится за пределами поддерживаемого диапазона.")
+}
+
 class GoalTemplateUseCases(unitOfWork: UnitOfWork, private val clock: Clock) {
     private val transaction = DomainTransactions(unitOfWork)
 
     suspend fun create(template: GoalTemplate, name: String, deadline: Instant): Outcome<GoalDetails> = transaction.write {
         val title = title(name)
         val end = deadline.databasePrecision()
-        if (template !in goalTemplates) reject(ErrorCode.CONFLICT, "Неизвестный шаблон.")
-        val today = LocalDate.now(clock)
-        val lastDay = end.atZone(clock.zone).toLocalDate()
-        val firstDay = lastDay.minusDays((template.stages.size - 1).toLong())
-        if (!firstDay.isAfter(today)) reject(ErrorCode.INVALID_DEADLINE, "Выберите срок не раньше чем через ${template.stages.size} дней.")
-        val drafts = template.stages.mapIndexed { index, stage ->
-            val due = if (index == template.stages.lastIndex) end else firstDay.plusDays(index.toLong()).atTime(LocalTime.of(18, 0)).atZone(clock.zone).toInstant().databasePrecision()
-            TaskDraft(stage, "", due)
-        }
-        if (drafts.zipWithNext().any { (a, b) -> a.deadline >= b.deadline } || drafts.any { it.deadline > end }) reject(ErrorCode.INVALID_DEADLINE, "Не удалось распределить сроки этапов.")
+        val drafts = templateDrafts(template, end, clock)
         val goal = goals.insert(GoalDraft(title, template.description, end), clock.instant().databasePrecision())
         goal.details(drafts.mapIndexed { index, draft -> tasks.insert(goal.id, draft, index + 1) })
     }

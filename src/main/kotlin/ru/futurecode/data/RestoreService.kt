@@ -113,6 +113,7 @@ internal class RestoreService(database: Path, private val clock: Clock) {
                 if (version >= 3) statement.executeQuery("SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='task_deadline_reminder_generation'").use { rows ->
                     require(rows.next()) { "Отсутствует триггер поколений напоминаний." }
                 }
+                validateRestoreContent(statement, version)
                 version
             }
         }

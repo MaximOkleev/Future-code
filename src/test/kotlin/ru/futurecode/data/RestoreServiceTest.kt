@@ -2,6 +2,7 @@ package ru.futurecode.data
 
 import java.nio.file.Files
 import java.nio.file.Path
+import java.sql.DriverManager
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -53,6 +54,50 @@ class RestoreServiceTest {
             assertEquals(before, store.read { goals.list() })
         }
         assertFalse(restore.applyPending())
+    }
+
+    @Test
+    fun `structurally valid backup with invalid stage order cannot replace live data`(@TempDir dir: Path) = runBlocking {
+        val live = dir.resolve("future-code.sqlite3")
+        val backup = dir.resolve("backup.sqlite3")
+        val restore = RestoreService(live, clock)
+        SqliteStore.open(live, clock).use { store ->
+            val before = store.read { goals.list() }
+            BackupService(live).save(backup)
+            DriverManager.getConnection("jdbc:sqlite:$backup").use { connection ->
+                connection.createStatement().use { statement ->
+                    statement.executeUpdate("UPDATE tasks SET deadline=(SELECT MIN(t.deadline) FROM tasks t WHERE t.goal_id=tasks.goal_id) WHERE position=2")
+                }
+            }
+            assertTrue(runCatching { restore.stage(backup) }.isFailure)
+            assertFalse(restore.isPending())
+            assertEquals(before, store.read { goals.list() })
+        }
+        assertFalse(restore.applyPending())
+    }
+
+    @Test
+    fun `modified pending backup is rechecked before startup replacement`(@TempDir dir: Path) = runBlocking {
+        val live = dir.resolve("future-code.sqlite3")
+        val backup = dir.resolve("backup.sqlite3")
+        val restore = RestoreService(live, clock)
+        val before = SqliteStore.open(live, clock).use { store ->
+            BackupService(live).save(backup)
+            restore.stage(backup)
+            store.read { goals.list() }
+        }
+        DriverManager.getConnection("jdbc:sqlite:${restore.pending}").use { connection ->
+            connection.createStatement().use { statement ->
+                statement.executeUpdate("UPDATE tasks SET deadline=deadline+315360000000 WHERE position=1")
+            }
+        }
+        DatabaseSession.acquire(live).use {
+            assertTrue(runCatching { restore.applyPending() }.isFailure)
+        }
+        assertTrue(restore.isPending())
+        assertFalse(Files.exists(restore.recovery))
+        SqliteStore.open(live, clock).use { assertEquals(before, it.read { goals.list() }) }
+        restore.cancel()
     }
 
     @Test

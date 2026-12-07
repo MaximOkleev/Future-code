@@ -197,6 +197,7 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock,
                 restorePending = true
                 message("Копия проверена. Перезапустите приложение для восстановления.")
             } catch (cancelled: CancellationException) { throw cancelled }
+            catch (invalid: IllegalArgumentException) { message(invalid.message ?: "Некорректная резервная копия.") }
             catch (_: Exception) { message("Не удалось подготовить восстановление. Проверьте, что это резервная копия FutureCode.") }
             finally { savingFile = false }
         }

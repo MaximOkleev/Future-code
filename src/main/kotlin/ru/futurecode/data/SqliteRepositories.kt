@@ -4,6 +4,7 @@ import java.time.Instant
 import org.jetbrains.exposed.sql.ResultRow
 import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
 import org.jetbrains.exposed.sql.deleteWhere
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.selectAll
@@ -58,6 +59,11 @@ private object SqliteGoals : GoalRepository {
 private object SqliteTasks : TaskRepository {
     override fun list(goalId: Long): List<Task> =
         Tasks.selectAll().where { Tasks.goalId eq goalId }.orderBy(Tasks.position).map(ResultRow::task)
+
+    override fun listForGoals(goalIds: List<Long>): List<Task> = goalIds.distinct().chunked(500).flatMap { ids ->
+        Tasks.selectAll().where { Tasks.goalId inList ids }
+            .orderBy(Tasks.goalId to SortOrder.ASC, Tasks.position to SortOrder.ASC).map(ResultRow::task)
+    }
 
     override fun find(id: Long): Task? =
         Tasks.selectAll().where { Tasks.id eq id }.singleOrNull()?.task()

@@ -21,6 +21,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Verify release version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $source = Get-Content build.gradle.kts -Raw
+          $match = [regex]::Match($source, '(?m)^version\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"\s*$')
+          if (-not $match.Success) { throw 'Application version not found' }
+          if ($env:GITHUB_REF_NAME -ne "v$($match.Groups[1].Value)") { throw 'Release tag does not match application version' }
       - name: Test
         run: .\gradlew.bat test --no-daemon --console=plain
       - name: Build portable application and installer

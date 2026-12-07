@@ -83,18 +83,9 @@ fun DashboardScreen(
         loading = true
         changes.onStart { emit(Unit) }.collectLatest {
             error = null
-            when (val result = goalService.list()) {
+            when (val result = goalService.listDetails()) {
                 is Outcome.Failure -> error = result.message
-                is Outcome.Success -> {
-                    val loaded = mutableListOf<GoalDetails>()
-                    for (goal in result.value) {
-                        when (val item = goalService.get(goal.id)) {
-                            is Outcome.Success -> loaded.add(item.value)
-                            is Outcome.Failure -> error = item.message
-                        }
-                    }
-                    if (error == null) details = loaded
-                }
+                is Outcome.Success -> details = result.value
             }
             loading = false
         }

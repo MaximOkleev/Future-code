@@ -14,6 +14,12 @@ class GoalUseCases(unitOfWork: UnitOfWork, private val clock: Clock) : GoalServi
 
     override suspend fun list() = transaction.read { goals.list().sortedBy { it.deadline } }
 
+    override suspend fun listDetails() = transaction.read {
+        val all = goals.list().sortedWith(compareBy({ it.deadline }, { it.id }))
+        val stages = tasks.listForGoals(all.map { it.id }).groupBy { it.goalId }
+        all.map { goal -> goal.details(stages[goal.id].orEmpty()) }
+    }
+
     override suspend fun get(id: Long) = transaction.read { goal(id).details(tasks.list(id)) }
 
     override suspend fun create(draft: GoalDraft) = transaction.write {

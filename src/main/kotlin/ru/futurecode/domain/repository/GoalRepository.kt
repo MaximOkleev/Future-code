@@ -19,6 +19,7 @@ interface GoalRepository {
 interface TaskRepository {
     /** Возвращает этапы по возрастанию position. */
     fun list(goalId: Long): List<Task>
+    fun listForGoals(goalIds: List<Long>): List<Task> = goalIds.distinct().flatMap { list(it) }
     fun find(id: Long): Task?
     fun insert(goalId: Long, draft: TaskDraft, position: Int): Task
     fun update(task: Task)
