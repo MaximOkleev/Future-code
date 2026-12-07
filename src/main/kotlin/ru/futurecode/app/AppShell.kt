@@ -53,6 +53,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ru.futurecode.core.navigation.Navigator
 import ru.futurecode.core.navigation.Screen
+import ru.futurecode.presentation.components.UtilityGlyph
+import ru.futurecode.presentation.components.UtilityGlyphIcon
 import ru.futurecode.presentation.theme.FutureCodeTheme
 import ru.futurecode.presentation.theme.ThemeMode
 
@@ -61,6 +63,8 @@ fun AppShell(
     navigator: Navigator,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    pendingNotifications: Int = 0,
+    onNotifications: (() -> Unit)? = null,
     content: @Composable (Screen) -> Unit = {
         Text(
             text = "Раздел в разработке",
@@ -97,13 +101,30 @@ fun AppShell(
                             ),
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            Text(
-                                text = screen.title,
-                                modifier = Modifier.semantics { heading() },
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.onBackground,
-                            )
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = screen.title,
+                                    modifier = Modifier.weight(1f).semantics { heading() },
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.onBackground,
+                                )
+                                if (onNotifications != null) {
+                                    TextButton(onClick = onNotifications, modifier = Modifier.semantics {
+                                        contentDescription = "Центр уведомлений. Ожидают: $pendingNotifications"
+                                    }) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            UtilityGlyphIcon(UtilityGlyph.BELL, colors.primary)
+                                            if (!compact) Text("Уведомления")
+                                            if (pendingNotifications > 0) {
+                                                Surface(color = colors.primaryContainer, shape = CircleShape) {
+                                                    Text(if (pendingNotifications > 99) "99+" else pendingNotifications.toString(), Modifier.padding(horizontal = 8.dp, vertical = 3.dp), color = colors.onPrimaryContainer, style = MaterialTheme.typography.labelSmall)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.7f))
                             Box(Modifier.weight(1f).fillMaxWidth()) { content(screen) }
                         }

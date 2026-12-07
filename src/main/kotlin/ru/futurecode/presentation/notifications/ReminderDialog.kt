@@ -26,6 +26,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.ZoneId
+import java.time.Instant
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import ru.futurecode.domain.model.Reminder
 import ru.futurecode.presentation.components.UtilityGlyph
 import ru.futurecode.presentation.components.UtilityGlyphIcon
@@ -42,8 +50,13 @@ fun ReminderDialog(
     busy: Boolean = false,
     error: String? = null,
     zone: ZoneId = ZoneId.systemDefault(),
+    now: Instant = Instant.now(),
+    onSnooze: ((Long) -> Unit)? = null,
+    onCenter: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
+    val overdue = reminder.task.deadline < now
+    var snoozeMenu by remember(reminder.id) { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         shape = RoundedCornerShape(20.dp),
@@ -53,7 +66,7 @@ fun ReminderDialog(
                 UtilityGlyphTile(UtilityGlyph.BELL, colors.primary)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Напоминание", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    Text("Приближается срок этапа", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    Text(if (overdue) "Срок этапа истёк" else "Приближается срок этапа", style = MaterialTheme.typography.bodySmall, color = if (overdue) colors.error else colors.onSurfaceVariant)
                 }
             }
         },
@@ -65,7 +78,7 @@ fun ReminderDialog(
                         Text("Цель: ${reminder.goalTitle}", color = colors.onSurfaceVariant)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             UtilityGlyphIcon(UtilityGlyph.CALENDAR, colors.primary)
-                            Text("Срок: ${formatDeadline(reminder.task.deadline, zone)}", color = colors.onSurface)
+                            Text("Срок: ${formatDeadline(reminder.task.deadline, zone)}", color = if (overdue) colors.error else colors.onSurface)
                         }
                     }
                 }
@@ -84,6 +97,21 @@ fun ReminderDialog(
                         Text("Перенести срок")
                     }
                 }
+                if (onSnooze != null) {
+                    Box(Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { snoozeMenu = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                            Text("Напомнить позже ▾")
+                        }
+                        DropdownMenu(expanded = snoozeMenu && !busy, onDismissRequest = { snoozeMenu = false }) {
+                            listOf(5L, 15L, 30L, 60L).forEach { minutes ->
+                                DropdownMenuItem(text = { Text("Через $minutes мин.") }, onClick = {
+                                    snoozeMenu = false
+                                    onSnooze(minutes)
+                                })
+                            }
+                        }
+                    }
+                }
                 OutlinedButton(onClick = onComplete, enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         UtilityGlyphIcon(UtilityGlyph.CHECK, colors.primary)
@@ -93,11 +121,16 @@ fun ReminderDialog(
             }
         },
         confirmButton = {
+            Column {
+            if (onCenter != null) {
+                TextButton(onClick = onCenter, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Все уведомления") }
+            }
             TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     UtilityGlyphIcon(UtilityGlyph.CLOSE, colors.onSurfaceVariant)
                     Text("Закрыть", color = colors.onSurfaceVariant)
                 }
+            }
             }
         },
     )

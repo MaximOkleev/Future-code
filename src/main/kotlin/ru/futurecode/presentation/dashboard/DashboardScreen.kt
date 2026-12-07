@@ -2,6 +2,8 @@ package ru.futurecode.presentation.dashboard
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -130,8 +132,8 @@ fun DashboardScreen(
 
             if (!loading || details.isNotEmpty()) {
                 metrics.chunked(metricColumns).forEach { group ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        group.forEach { metric -> MetricCard(metric, Modifier.weight(1f)) }
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        group.forEach { metric -> MetricCard(metric, Modifier.weight(1f).fillMaxHeight()) }
                     }
                 }
             }
@@ -141,9 +143,9 @@ fun DashboardScreen(
                 EmptyState("Активных целей пока нет", "Создайте и активируйте цель в разделе «Цели».")
             }
             active.chunked(goalColumns).forEach { group ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     group.forEach { details ->
-                        ActiveGoalCard(details, clock, now, Modifier.weight(1f)) { onOpenGoal(details.goal.id) }
+                        ActiveGoalCard(details, clock, now, Modifier.weight(1f).fillMaxHeight()) { onOpenGoal(details.goal.id) }
                     }
                     repeat(goalColumns - group.size) { Spacer(Modifier.weight(1f)) }
                 }

@@ -49,11 +49,11 @@ class SqliteStore private constructor(
     internal suspend fun <T> readTransaction(block: Transaction.() -> T): T =
         withContext(Dispatchers.IO) { transaction(reader, block) }
 
-    internal suspend fun <T> writeTransaction(block: Transaction.() -> T): T =
+    internal suspend fun <T> writeTransaction(notify: Boolean = true, block: Transaction.() -> T): T =
         withContext(Dispatchers.IO) {
             writeLock.withLock {
                 val result = transaction(writer, block)
-                signals.tryEmit(Unit)
+                if (notify) signals.tryEmit(Unit)
                 result
             }
         }

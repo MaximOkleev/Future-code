@@ -31,7 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import java.awt.Desktop
 import java.awt.Toolkit
+import java.io.File
 import java.awt.datatransfer.StringSelection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -144,6 +146,17 @@ internal fun HybridSettingsScreen(
                     message("Не удалось скопировать путь к папке.")
                 }
             }) { Text("Копировать путь") }
+            OutlinedButton(onClick = {
+                try {
+                    if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
+                        message("Открытие папки недоступно. Скопируйте путь.")
+                    } else {
+                        Desktop.getDesktop().open(File(directory))
+                    }
+                } catch (_: Exception) {
+                    message("Не удалось открыть папку данных.")
+                }
+            }) { Text("Открыть папку данных") }
         }
     }
 }

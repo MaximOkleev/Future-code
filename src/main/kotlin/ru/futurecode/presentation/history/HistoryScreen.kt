@@ -2,6 +2,8 @@ package ru.futurecode.presentation.history
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -147,10 +149,10 @@ private fun HistorySummary(history: List<GoalDetails>) {
     val onTime = history.count { details -> details.goal.completedAt?.let { it <= details.goal.deadline } == true }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (maxWidth >= 630.dp) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                HistoryMetric("Достигнуто целей", history.size, FutureGlyph.SUCCESS, colors.tertiary, Modifier.weight(1f))
-                HistoryMetric("Выполнено этапов", completedTasks, FutureGlyph.TARGET, colors.primary, Modifier.weight(1f))
-                HistoryMetric("Завершено в срок", onTime, FutureGlyph.CALENDAR, colors.secondary, Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                HistoryMetric("Достигнуто целей", history.size, FutureGlyph.SUCCESS, colors.tertiary, Modifier.weight(1f).fillMaxHeight())
+                HistoryMetric("Выполнено этапов", completedTasks, FutureGlyph.TARGET, colors.primary, Modifier.weight(1f).fillMaxHeight())
+                HistoryMetric("Завершено в срок", onTime, FutureGlyph.CALENDAR, colors.secondary, Modifier.weight(1f).fillMaxHeight())
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

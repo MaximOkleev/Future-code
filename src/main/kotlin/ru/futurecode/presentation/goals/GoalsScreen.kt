@@ -2,6 +2,8 @@ package ru.futurecode.presentation.goals
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -273,9 +275,9 @@ fun GoalsScreen(
                     EmptyState("Цели не найдены", "Создайте цель или измените поиск и фильтр.")
                 }
                 filtered.chunked(columns).forEach { group ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         group.forEach { goal ->
-                            GoalListCard(goal, summaries[goal.id], clock, now, Modifier.weight(1f)) {
+                            GoalListCard(goal, summaries[goal.id], clock, now, Modifier.weight(1f).fillMaxHeight()) {
                                 if (!busy) selectedId = goal.id
                             }
                         }

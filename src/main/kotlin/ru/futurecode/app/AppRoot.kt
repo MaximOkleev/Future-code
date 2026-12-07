@@ -4,9 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -22,6 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import ru.futurecode.core.navigation.Navigator
 import ru.futurecode.core.navigation.Screen
 import ru.futurecode.data.SqliteStore
@@ -30,6 +28,8 @@ import ru.futurecode.data.defaultDatabasePath
 import ru.futurecode.domain.model.Reminder
 import ru.futurecode.domain.service.*
 import ru.futurecode.notifications.ReminderUseCases
+import ru.futurecode.notifications.ReminderEntry
+import ru.futurecode.notifications.ReminderState
 import ru.futurecode.extras.exportReportCsv
 import ru.futurecode.presentation.components.*
 import ru.futurecode.presentation.calendar.CalendarScreen
@@ -38,6 +38,7 @@ import ru.futurecode.presentation.dashboard.DashboardScreen
 import ru.futurecode.presentation.goals.GoalOpenRequest
 import ru.futurecode.presentation.goals.GoalsScreen
 import ru.futurecode.presentation.notifications.ReminderDialog
+import ru.futurecode.presentation.notifications.NotificationCenter
 import ru.futurecode.presentation.statistics.StatisticsScreen
 import ru.futurecode.presentation.theme.FutureCodeTheme
 import ru.futurecode.presentation.theme.ThemeMode
@@ -63,17 +64,12 @@ fun AppRoot(navigator: Navigator, clock: Clock) {
             opened?.close()
         }
     }
-
     val ready = store
     if (ready != null) {
         ConnectedApp(ready, navigator, clock)
     } else {
         FutureCodeTheme {
-            Column(
-                Modifier.fillMaxSize().padding(32.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+            Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 if (error == null) {
                     CircularProgressIndicator()
                     Text("Открываем ваши цели…", Modifier.padding(16.dp))
@@ -102,6 +98,13 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock)
     var poll by remember { mutableIntStateOf(0) }
     var pendingSave by remember { mutableStateOf<PendingSave?>(null) }
     var savingFile by remember { mutableStateOf(false) }
+    var choosingFile by remember { mutableStateOf(false) }
+    var centerOpen by remember { mutableStateOf(false) }
+    var entries by remember { mutableStateOf<List<ReminderEntry>>(emptyList()) }
+    var centerLoading by remember { mutableStateOf(true) }
+    var centerError by remember { mutableStateOf<String?>(null) }
+    var notificationNow by remember { mutableStateOf(clock.instant()) }
+    val shown = remember(store) { mutableSetOf<Long>() }
     val message: (String) -> Unit = { scope.launch { snackbar.showSnackbar(it) } }
     val openGoal: (Long) -> Unit = {
         request = GoalOpenRequest(it)
@@ -122,7 +125,8 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock)
         }
     }
     fun selectFile(backup: Boolean) {
-        if (savingFile) return
+        if (savingFile || choosingFile || pendingSave != null) return
+        choosingFile = true
         scope.launch {
             try {
                 val target = chooseSaveFile(
@@ -145,6 +149,34 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) { message("Не удалось подготовить сохранение. Выберите другой файл.") }
+            finally { choosingFile = false }
+        }
+    }
+    fun refresh() { poll++ }
+    fun openCenter() {
+        if (notificationBusy || reschedule != null) return
+        entries.filter { it.state == ReminderState.PENDING }.forEach { shown.add(it.reminder.id) }
+        notification = null
+        notificationError = null
+        centerOpen = true
+        refresh()
+    }
+    fun finishReminder() {
+        notification = null
+        notificationError = null
+        refresh()
+    }
+    fun <T> runReminderAction(action: suspend () -> Outcome<T>, success: (T) -> Unit) {
+        if (notificationBusy) return
+        notificationBusy = true
+        notificationError = null
+        scope.launch {
+            try {
+                when (val result = action()) {
+                    is Outcome.Success -> success(result.value)
+                    is Outcome.Failure -> notificationError = result.message
+                }
+            } finally { notificationBusy = false }
         }
     }
     LaunchedEffect(store) {
@@ -155,19 +187,37 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock)
             throw cancelled
         } catch (_: Exception) { message("Не удалось прочитать тему. Используется системная тема.") }
     }
-    LaunchedEffect(reminders, poll) {
-        while (true) {
-            when (val result = reminders.due(clock.instant())) {
-                is Outcome.Success -> {
-                    val previous = notification
-                    notification = result.value.firstOrNull { it.id == previous?.id } ?: result.value.firstOrNull()
-                }
-                is Outcome.Failure -> message(result.message)
-            }
-            delay(30_000)
-        }
+    LaunchedEffect(store) {
+        store.changes.collect { refresh() }
     }
-    AppShell(navigator, theme, snackbar) { screen ->
+    LaunchedEffect(reminders, poll) {
+        try {
+            while (true) {
+                val now = clock.instant()
+                when (val result = reminders.center(now)) {
+                    is Outcome.Success -> {
+                        entries = result.value
+                        notificationNow = now
+                        centerError = null
+                        val due = entries.filter { it.state == ReminderState.PENDING }.map { it.reminder }
+                        if (centerOpen) due.forEach { shown.add(it.id) }
+                        if (!notificationBusy && reschedule == null) {
+                            val old = notification
+                            val retained = due.firstOrNull { it.id == old?.id }
+                            val candidate = retained ?: if (old == null && !centerOpen && !choosingFile && pendingSave == null && !savingFile) due.firstOrNull { it.id !in shown } else null
+                            if (candidate?.id != old?.id) notificationError = null
+                            notification = candidate
+                            candidate?.let { shown.add(it.id) }
+                        }
+                    }
+                    is Outcome.Failure -> centerError = result.message
+                }
+                centerLoading = false
+                delay(30_000)
+            }
+        } finally { centerLoading = false }
+    }
+    AppShell(navigator, theme, snackbar, pendingNotifications = entries.count { it.state == ReminderState.PENDING }, onNotifications = ::openCenter) { screen ->
         when (screen) {
             Screen.DASHBOARD -> DashboardScreen(goals, tasks, clock, store.changes, openGoal)
             Screen.GOALS -> GoalsScreen(goals, tasks, clock, store.changes, request, {
@@ -185,7 +235,7 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock)
                         throw cancelled
                     } catch (_: Exception) { message("Не удалось сохранить тему.") }
                 }
-            }, { poll++ }, { selectFile(false) }, { selectFile(true) }, savingFile, message)
+            }, ::refresh, { selectFile(false) }, { selectFile(true) }, savingFile || choosingFile || pendingSave != null, message)
         }
     }
     pendingSave?.let { request ->
@@ -196,81 +246,68 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock)
             }, confirmLabel = "Заменить", destructive = true)
         }
     }
+    if (centerOpen) {
+        FutureCodeTheme(theme) {
+            NotificationCenter(entries, notificationNow, clock.zone, centerLoading, centerError,
+                onClose = { centerOpen = false },
+                onRefresh = { centerLoading = true; refresh() },
+                onActions = { entry ->
+                    centerOpen = false
+                    notificationError = null
+                    notification = entry.reminder
+                    shown.add(entry.reminder.id)
+                },
+                onOpenGoal = { goalId -> centerOpen = false; openGoal(goalId) },
+            )
+        }
+    }
     val current = notification
-    if (current != null && reschedule == null) {
+    if (current != null && reschedule == null && !centerOpen) {
         FutureCodeTheme(theme) {
             ReminderDialog(
                 reminder = current,
                 zone = clock.zone,
+                now = notificationNow,
                 busy = notificationBusy,
                 error = notificationError,
                 onOpen = {
-                    notificationBusy = true
-                    scope.launch {
-                        when (val result = reminders.dismiss(current.id)) {
-                            is Outcome.Success -> {
-                                request = GoalOpenRequest(current.task.goalId, current.task.id)
-                                navigator.open(Screen.GOALS)
-                                notification = null
-                                notificationError = null
-                                poll++
-                            }
-                            is Outcome.Failure -> notificationError = result.message
-                        }
-                        notificationBusy = false
+                    runReminderAction({ reminders.dismiss(current.id) }) {
+                        request = GoalOpenRequest(current.task.goalId, current.task.id)
+                        navigator.open(Screen.GOALS)
+                        finishReminder()
                     }
                 },
                 onReschedule = { reschedule = current },
                 onComplete = {
-                    notificationBusy = true
-                    scope.launch {
-                        when (val result = reminders.complete(current.task.id)) {
-                            is Outcome.Success -> {
-                                notification = null
-                                notificationError = null
-                                poll++
-                                if (result.value.goalJustCompleted) message("Цель достигнута. Отличная работа!")
-                            }
-                            is Outcome.Failure -> notificationError = result.message
-                        }
-                        notificationBusy = false
+                    runReminderAction({ reminders.complete(current.task.id) }) { result ->
+                        finishReminder()
+                        if (result.goalJustCompleted) message("Цель достигнута. Отличная работа!")
                     }
                 },
-                onDismiss = {
-                    notificationBusy = true
-                    scope.launch {
-                        when (val result = reminders.dismiss(current.id)) {
-                            is Outcome.Success -> {
-                                notification = null
-                                notificationError = null
-                                poll++
-                            }
-                            is Outcome.Failure -> notificationError = result.message
-                        }
-                        notificationBusy = false
+                onDismiss = { runReminderAction({ reminders.dismiss(current.id) }) { finishReminder() } },
+                onSnooze = { minutes ->
+                    runReminderAction({ reminders.snooze(current.id, minutes) }) {
+                        shown.remove(current.id)
+                        finishReminder()
+                        message("Напоминание отложено на $minutes мин.")
                     }
                 },
+                onCenter = ::openCenter,
             )
         }
     }
     reschedule?.let { reminder ->
         FutureCodeTheme(theme) {
-            RescheduleDialog(
-                reminder.task.deadline, clock,
-                onDismiss = { reschedule = null },
-                save = { deadline ->
-                    when (val result = reminders.reschedule(reminder.task.id, deadline)) {
-                        is Outcome.Success -> {
-                            reschedule = null
-                            notification = null
-                            notificationError = null
-                            poll++
-                            null
-                        }
-                        is Outcome.Failure -> result.message
+            RescheduleDialog(reminder.task.deadline, clock, onDismiss = { reschedule = null }, save = { deadline ->
+                when (val result = reminders.reschedule(reminder.task.id, deadline)) {
+                    is Outcome.Success -> {
+                        reschedule = null
+                        finishReminder()
+                        null
                     }
-                },
-            )
+                    is Outcome.Failure -> result.message
+                }
+            })
         }
     }
 }
@@ -288,55 +325,12 @@ private fun RescheduleDialog(deadline: Instant, clock: Clock, onDismiss: () -> U
             is DeadlineResolution.Valid -> {
                 busy = true
                 scope.launch {
-                    error = save(result.deadline)
-                    busy = false
+                    try { error = save(result.deadline) } finally { busy = false }
                 }
             }
         }
     }, isSaving = busy, error = error) {
         DeadlineFields(input, { input = it; errors = null }, enabled = !busy, errors = errors)
-    }
-}
-
-@Composable
-private fun ReminderSettings(
-    store: SqliteStore,
-    theme: ThemeMode,
-    onTheme: (ThemeMode) -> Unit,
-    onReminderChanged: () -> Unit,
-    onExport: () -> Unit,
-    onBackup: () -> Unit,
-    savingFile: Boolean,
-    message: (String) -> Unit,
-) {
-    var minutes by remember { mutableStateOf(60L) }
-    val choices = listOf(5L, 30L, 60L, 1440L, 10080L)
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(store) {
-        try {
-            minutes = store.setting(ReminderUseCases.REMINDER_MINUTES)?.toLongOrNull()
-                ?.takeIf { it in 1..10080 } ?: 60L
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) { message("Не удалось прочитать интервал. Используется напоминание за час.") }
-    }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        SelectField("Тема", ThemeMode.entries, theme, onTheme, { it.label })
-        SelectField("Напоминать заранее", choices, minutes, { value ->
-            scope.launch {
-                try {
-                    store.setSetting(ReminderUseCases.REMINDER_MINUTES, value.toString())
-                    minutes = value
-                    onReminderChanged()
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) { message("Не удалось сохранить интервал напоминаний.") }
-            }
-        }, { when (it) { 5L -> "за 5 минут"; 30L -> "за 30 минут"; 60L -> "за час"; 1440L -> "за сутки"; 10080L -> "за неделю"; else -> "за $it мин." } })
-        Text("Напоминания проверяются при запуске и каждые 30 секунд, пока приложение открыто.")
-        OutlinedButton(onClick = onExport, enabled = !savingFile) { Text("Экспорт отчёта в CSV") }
-        OutlinedButton(onClick = onBackup, enabled = !savingFile) { Text("Создать резервную копию") }
-        Text("Папка данных: ${applicationDataPath().parent}")
     }
 }
 
