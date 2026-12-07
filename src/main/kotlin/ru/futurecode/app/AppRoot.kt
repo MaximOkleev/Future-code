@@ -176,7 +176,7 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock)
             Screen.STATISTICS -> StatisticsScreen(statistics, clock, store.changes)
             Screen.CALENDAR -> CalendarScreen(goals, tasks, clock, store.changes, openGoal)
             Screen.HISTORY -> HistoryScreen(goals, tasks, clock, store.changes, openGoal)
-            Screen.SETTINGS -> ReminderSettings(store, theme, { value ->
+            Screen.SETTINGS -> HybridSettingsScreen(store, theme, { value ->
                 scope.launch {
                     try {
                         store.setSetting("theme", value.name)

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -17,6 +18,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,6 +32,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.error as describeError
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -55,6 +58,7 @@ fun FormField(
         minLines = if (multiline) 3 else 1,
         maxLines = if (multiline) 6 else 1,
         enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
     )
 }
 
@@ -106,22 +110,27 @@ fun FormDialog(
     error: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
         modifier = modifier,
-        title = { Text(title) },
+        containerColor = colors.surfaceContainer,
+        title = { Text(title, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 370.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 390.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 content()
                 if (error != null) {
-                    Text(
-                        text = error,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        color = MaterialTheme.colorScheme.error,
-                    )
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                        shape = MaterialTheme.shapes.medium,
+                        color = colors.errorContainer,
+                        contentColor = colors.onErrorContainer,
+                    ) {
+                        Text(error, Modifier.padding(12.dp))
+                    }
                 }
             }
         },
@@ -145,7 +154,8 @@ fun ConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        title = { Text(title, fontWeight = FontWeight.SemiBold) },
         text = { Text(message) },
         confirmButton = {
             val colors = if (destructive) {

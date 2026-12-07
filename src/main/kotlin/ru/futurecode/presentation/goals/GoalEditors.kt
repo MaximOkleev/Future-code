@@ -1,6 +1,9 @@
 package ru.futurecode.presentation.goals
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +52,7 @@ internal fun ItemEditorDialog(
         isSaving = saving,
         error = error,
     ) {
+        Text("Основная информация", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         FormField(
             value = title,
             onValueChange = { title = it },
@@ -65,11 +69,14 @@ internal fun ItemEditorDialog(
             multiline = true,
             enabled = !saving,
         )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Text("Срок выполнения", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         DeadlineFields(
             input = deadline,
             onInputChange = { deadline = it },
             enabled = !saving,
             errors = if (attempted) resolution as? DeadlineResolution.Invalid else null,
+            zone = zone,
         )
     }
 }
