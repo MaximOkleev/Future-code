@@ -20,6 +20,7 @@ private object Reminders : Table("reminders") {
     val remindAt = long("remind_at")
     val dismissedAt = long("dismissed_at").nullable()
     val snoozedUntil = long("snoozed_until").nullable()
+    val generation = long("generation").default(0)
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -32,28 +33,32 @@ class ReminderPersistence(private val store: SqliteStore) {
         val latest = now.plus(lead)
         val goals = SqliteRepositories.goals.list()
         val taskMap = goals.flatMap { goal -> SqliteRepositories.tasks.list(goal.id).map { task -> task.id to (goal to task) } }.toMap()
-        val existing = Reminders.selectAll().toList().groupBy { it[Reminders.taskId] to it[Reminders.deadlineSnapshot] }
+        val generations = Tasks.selectAll().associate { it[Tasks.id] to it[Tasks.reminderGeneration] }
+        val existing = Reminders.selectAll().toList().groupBy { Triple(it[Reminders.taskId], it[Reminders.deadlineSnapshot], it[Reminders.generation]) }
         taskMap.values.forEach { (goal, task) ->
-            val key = task.id to task.deadline.toEpochMilli()
+            val generation = generations.getValue(task.id)
+            val key = Triple(task.id, task.deadline.toEpochMilli(), generation)
             if (goal.status == GoalStatus.ACTIVE && !task.completed && task.deadline <= latest && key !in existing) {
                 Reminders.insertIgnore {
                     it[taskId] = task.id
                     it[deadlineSnapshot] = task.deadline.toEpochMilli()
-                    it[remindAt] = task.deadline.minus(lead).toEpochMilli()
+                    it[remindAt] = task.deadline.minus(lead).toEpochMilli() + generation
                     it[dismissedAt] = null
                     it[snoozedUntil] = null
+                    it[Reminders.generation] = generation
                 }
             }
         }
         Reminders.selectAll().toList()
-            .groupBy { it[Reminders.taskId] to it[Reminders.deadlineSnapshot] }
+            .groupBy { Triple(it[Reminders.taskId], it[Reminders.deadlineSnapshot], it[Reminders.generation]) }
             .values.mapNotNull { rows ->
                 val row = canonical(rows)
                 val (goal, task) = taskMap[row[Reminders.taskId]] ?: return@mapNotNull null
                 val snapshot = Instant.ofEpochMilli(row[Reminders.deadlineSnapshot])
                 val dismissed = row[Reminders.dismissedAt]?.let(Instant::ofEpochMilli)
                 val snoozed = row[Reminders.snoozedUntil]?.let(Instant::ofEpochMilli)
-                val state = reminderState(now, task.deadline, snapshot, task.completed, goal.status == GoalStatus.ACTIVE, dismissed, snoozed, latest)
+                val state = if (row[Reminders.generation] != generations[task.id]) ReminderState.RESCHEDULED
+                    else reminderState(now, task.deadline, snapshot, task.completed, goal.status == GoalStatus.ACTIVE, dismissed, snoozed, latest)
                 ReminderEntry(
                     Reminder(row[Reminders.id], task, goal.title, snapshot, Instant.ofEpochMilli(row[Reminders.remindAt])),
                     state, snoozed, dismissed,
@@ -82,7 +87,8 @@ class ReminderPersistence(private val store: SqliteStore) {
         if (row[Reminders.dismissedAt] != null) return@writeTransaction false
         val task = SqliteRepositories.tasks.find(row[Reminders.taskId]) ?: return@writeTransaction false
         val goal = SqliteRepositories.goals.find(task.goalId) ?: return@writeTransaction false
-        if (task.completed || goal.status != GoalStatus.ACTIVE || task.deadline.toEpochMilli() != row[Reminders.deadlineSnapshot]) return@writeTransaction false
+        val generation = Tasks.selectAll().where { Tasks.id eq task.id }.single()[Tasks.reminderGeneration]
+        if (task.completed || goal.status != GoalStatus.ACTIVE || task.deadline.toEpochMilli() != row[Reminders.deadlineSnapshot] || generation != row[Reminders.generation]) return@writeTransaction false
         Reminders.update({ Reminders.id eq id }) { it[snoozedUntil] = until.toEpochMilli() }
         true
     }

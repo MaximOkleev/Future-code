@@ -25,6 +25,7 @@ internal object Tasks : Table("tasks") {
     val position = integer("position")
     val completed = bool("completed")
     val completedAt = long("completed_at").nullable()
+    val reminderGeneration = long("reminder_generation").default(0)
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -72,6 +73,7 @@ internal fun Transaction.migrate() {
                     position INTEGER NOT NULL CHECK (position >= 0),
                     completed INTEGER NOT NULL CHECK (completed IN (0, 1)),
                     completed_at INTEGER,
+                    reminder_generation INTEGER NOT NULL DEFAULT 0,
                     UNIQUE (goal_id, position)
                 )
             """.trimIndent())
@@ -83,16 +85,32 @@ internal fun Transaction.migrate() {
                     remind_at INTEGER NOT NULL,
                     dismissed_at INTEGER,
                     snoozed_until INTEGER,
+                    generation INTEGER NOT NULL DEFAULT 0,
                     UNIQUE (task_id, deadline_snapshot, remind_at)
                 )
             """.trimIndent())
-            writeSetting(SCHEMA_VERSION, "2")
+            installReminderGenerationTrigger()
+            writeSetting(SCHEMA_VERSION, "3")
         }
         "1" -> {
             exec("ALTER TABLE reminders ADD COLUMN snoozed_until INTEGER")
-            writeSetting(SCHEMA_VERSION, "2")
+            upgradeReminderGeneration()
         }
-        "2" -> Unit
+        "2" -> upgradeReminderGeneration()
+        "3" -> Unit
         else -> error("Неподдерживаемая версия базы данных: $version")
     }
+}
+
+private fun Transaction.upgradeReminderGeneration() {
+    exec("ALTER TABLE tasks ADD COLUMN reminder_generation INTEGER NOT NULL DEFAULT 0")
+    exec("ALTER TABLE reminders ADD COLUMN generation INTEGER NOT NULL DEFAULT 0")
+    installReminderGenerationTrigger()
+    writeSetting(SCHEMA_VERSION, "3")
+}
+
+private fun Transaction.installReminderGenerationTrigger() {
+    exec("""CREATE TRIGGER IF NOT EXISTS task_deadline_reminder_generation
+        AFTER UPDATE OF deadline ON tasks WHEN NEW.deadline != OLD.deadline
+        BEGIN UPDATE tasks SET reminder_generation = OLD.reminder_generation + 1 WHERE id = NEW.id; END""")
 }

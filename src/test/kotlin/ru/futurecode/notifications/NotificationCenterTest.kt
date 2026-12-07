@@ -79,6 +79,21 @@ class NotificationCenterTest {
     }
 
     @Test
+    fun `dismissed reminder is renewed when deadline returns to original value`(@TempDir dir: Path) = runBlocking {
+        SqliteStore.open(dir.resolve("returned.sqlite3"), clock).use { store ->
+            val task = createTask(store, now.plusSeconds(120))
+            val service = service(store)
+            val old = service.due(now).value().single { it.task.id == task }
+            service.dismiss(old.id).value()
+            service.reschedule(task, now.plusSeconds(180)).value()
+            service.reschedule(task, now.plusSeconds(120)).value()
+            val renewed = service.due(now).value().single { it.task.id == task }
+            assertTrue(renewed.id != old.id)
+            assertEquals(ReminderState.RESCHEDULED, service.center(now).value().single { it.reminder.id == old.id }.state)
+        }
+    }
+
+    @Test
     fun `migration preserves user task and closed reminders from version one`(@TempDir dir: Path) = runBlocking {
         val path = dir.resolve("migration.sqlite3")
         val taskId = SqliteStore.open(path, clock).use { store ->
@@ -90,17 +105,43 @@ class NotificationCenterTest {
         DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
             connection.autoCommit = false
             connection.createStatement().use { statement ->
+                statement.execute("DROP TRIGGER task_deadline_reminder_generation")
+                statement.execute("ALTER TABLE reminders DROP COLUMN generation")
                 statement.execute("ALTER TABLE reminders DROP COLUMN snoozed_until")
+                statement.execute("ALTER TABLE tasks DROP COLUMN reminder_generation")
                 statement.executeUpdate("UPDATE settings SET value='1' WHERE key='schema_version'")
             }
             connection.commit()
         }
         SqliteStore.open(path, clock).use { store ->
-            assertEquals("2", store.setting("schema_version"))
+            assertEquals("3", store.setting("schema_version"))
             assertEquals("Мой этап", store.read { tasks.find(taskId)?.title })
             val entry = service(store).center(now).value().single { it.reminder.task.id == taskId }
             assertEquals(ReminderState.DISMISSED, entry.state)
             assertTrue(entry.snoozedUntil == null)
+        }
+    }
+
+    @Test
+    fun `version two database migrates reminder generations without losing dismissal`(@TempDir dir: Path) = runBlocking {
+        val path = dir.resolve("version-two.sqlite3")
+        val taskId = SqliteStore.open(path, clock).use { store ->
+            val task = createTask(store, now.plusSeconds(120))
+            val service = service(store)
+            service.dismiss(service.due(now).value().single { it.task.id == task }.id).value()
+            task
+        }
+        DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute("DROP TRIGGER task_deadline_reminder_generation")
+                statement.execute("ALTER TABLE reminders DROP COLUMN generation")
+                statement.execute("ALTER TABLE tasks DROP COLUMN reminder_generation")
+                statement.executeUpdate("UPDATE settings SET value='2' WHERE key='schema_version'")
+            }
+        }
+        SqliteStore.open(path, clock).use { store ->
+            assertEquals("3", store.setting("schema_version"))
+            assertEquals(ReminderState.DISMISSED, service(store).center(now).value().single { it.reminder.task.id == taskId }.state)
         }
     }
 

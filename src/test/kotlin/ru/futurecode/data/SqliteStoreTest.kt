@@ -32,7 +32,7 @@ class SqliteStoreTest {
     @Test
     fun `first open creates planned demo data and reopening keeps user changes`() = runBlocking {
         val savedGoal = SqliteStore.open(path, clock).use { store ->
-            assertEquals("2", store.setting(SCHEMA_VERSION))
+            assertEquals("3", store.setting(SCHEMA_VERSION))
             val demo = store.read { goals.list().associateWith { tasks.list(it.id) } }
             val expected = mapOf(
                 "Создать портфолио" to Triple(GoalStatus.COMPLETED, 4, 4),

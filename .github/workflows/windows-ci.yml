@@ -1,10 +1,14 @@
 name: Windows CI
 on:
   push:
+    branches:
+      - '**'
+    tags:
+      - 'v*'
   pull_request:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   test-and-build:
     runs-on: windows-latest
@@ -17,16 +21,32 @@ jobs:
           java-version: '21'
       - name: Test
         run: .\gradlew.bat test --no-daemon --console=plain
-      - name: Build portable Windows application
-        run: .\gradlew.bat createDistributable --no-daemon --console=plain
+      - name: Build portable application and installer
+        run: .\gradlew.bat createDistributable packageExe --no-daemon --console=plain
       - name: Archive portable distribution
         shell: pwsh
         run: Compress-Archive -Path build/compose/binaries/main/app/FutureCode -DestinationPath FutureCode-Portable.zip
+      - name: Prepare installer
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem build/compose/binaries/main/exe/FutureCode-*.exe | Select-Object -First 1
+          if (-not $installer) { throw 'Installer was not built' }
+          Copy-Item $installer.FullName FutureCode-Setup.exe
       - uses: actions/upload-artifact@v4
         with:
-          name: FutureCode-Portable
-          path: FutureCode-Portable.zip
+          name: FutureCode-Windows
+          path: |
+            FutureCode-Portable.zip
+            FutureCode-Setup.exe
           if-no-files-found: error
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            FutureCode-Portable.zip
+            FutureCode-Setup.exe
+          fail_on_unmatched_files: true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
