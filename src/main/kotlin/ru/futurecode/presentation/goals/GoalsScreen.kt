@@ -147,7 +147,7 @@ fun GoalsScreen(
             title = task?.title.orEmpty(),
             description = task?.description.orEmpty(),
             deadline = deadline,
-        ) { name, description, due ->
+        ) { name, description, due, _ ->
             val draft = TaskDraft(name, description, due)
             val result = when {
                 task == null -> taskService.create(goalId, draft)
@@ -171,8 +171,8 @@ fun GoalsScreen(
         }
     }
     fun createGoal() {
-        edit(ItemEditor("Новая цель", "", "", clock.instant().plus(7, ChronoUnit.DAYS)) { name, description, due ->
-            when (val result = goalService.create(GoalDraft(name, description, due))) {
+        edit(ItemEditor("Новая цель", "", "", clock.instant().plus(7, ChronoUnit.DAYS), GoalStatus.CREATED) { name, description, due, status ->
+            when (val result = goalService.create(GoalDraft(name, description, due), status ?: GoalStatus.CREATED)) {
                 is Outcome.Failure -> result.message
                 is Outcome.Success -> {
                     selectedId = result.value.id
@@ -329,8 +329,16 @@ fun GoalsScreen(
                         if (cancelled) Text("Для изменения цели и её этапов восстановите статус «Активна».", style = MaterialTheme.typography.bodySmall)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(enabled = !busy && !cancelled, onClick = {
-                                edit(ItemEditor("Редактирование цели", goal.title, goal.description, goal.deadline) { name, description, due ->
-                                    goalService.update(goal.id, GoalDraft(name, description, due)).failure()
+                                edit(ItemEditor("Редактирование цели", goal.title, goal.description, goal.deadline, goal.status) { name, description, due, status ->
+                                    when (val result = goalService.update(goal.id, GoalDraft(name, description, due), status?.takeIf { it != goal.status })) {
+                                        is Outcome.Failure -> result.message
+                                        is Outcome.Success -> {
+                                            if (goal.status != GoalStatus.COMPLETED && result.value.status == GoalStatus.COMPLETED) {
+                                                onAchievement(result.value.title)
+                                            }
+                                            null
+                                        }
+                                    }
                                 })
                             }) { Text("Редактировать") }
                             OutlinedButton(enabled = !busy, onClick = { copying = goal; editorError = null }) { Text("Копировать") }
@@ -429,12 +437,12 @@ fun GoalsScreen(
             saving = busy,
             error = editorError,
             onDismiss = { if (!busy) editor = null },
-            onSave = { name, description, due ->
+            onSave = { name, description, due, status ->
                 if (!busy) {
                     busy = true
                     scope.launch {
                         try {
-                            editorError = activeEditor.save(name, description, due)
+                            editorError = activeEditor.save(name, description, due, status)
                             if (editorError == null) { editor = null; revision++ }
                         } finally {
                             busy = false

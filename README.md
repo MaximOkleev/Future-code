@@ -1,10 +1,11 @@
 # FutureCode — Цель. Код будущего
 
 [![Windows CI](https://github.com/MaximOkleev/Future-code/actions/workflows/windows-ci.yml/badge.svg)](https://github.com/MaximOkleev/Future-code/actions/workflows/windows-ci.yml)
+[![Qodana](https://github.com/MaximOkleev/Future-code/actions/workflows/qodana_code_quality.yml/badge.svg)](https://github.com/MaximOkleev/Future-code/actions/workflows/qodana_code_quality.yml)
 
 FutureCode — настольное приложение для Windows, которое помогает формулировать цели, планировать последовательные этапы, контролировать сроки и отслеживать прогресс. Проект разработан по заданию второго тура олимпиады «Физтех.Код будущего». Данные хранятся локально; для работы приложения не нужны интернет, учётная запись или внешний сервер.
 
-**Версия исходников:** 1.3.3. **Последний опубликованный релиз:** [1.3.1](https://github.com/MaximOkleev/Future-code/releases/tag/v1.3.1). Версия 1.3.3 готовится к проверке и публикации.
+**Версия исходников:** 1.4.0. **Стабильный базовый выпуск:** [1.3.3](https://github.com/MaximOkleev/Future-code/releases/tag/v1.3.3). Финальный выпуск 1.4.0 предназначен для приёмки по критериям олимпиады; актуальные опубликованные сборки доступны в [Releases](https://github.com/MaximOkleev/Future-code/releases/latest).
 
 ## Возможности
 
@@ -36,7 +37,7 @@ FutureCode — настольное приложение для Windows, кот�
 - **Portable:** распакуйте `FutureCode-Portable.zip` целиком и запустите `FutureCode/FutureCode.exe`.
 - **Установщик:** запустите `FutureCode-Setup.exe` и следуйте шагам установки.
 - Java Runtime входит в оба дистрибутива. Интернет при использовании установленного приложения не требуется.
-- В сборках 1.3.x файл `SHA256SUMS.txt` позволяет проверить контрольные суммы установщика и архива:
+- В сборках начиная с 1.3 файл `SHA256SUMS.txt` позволяет проверить контрольные суммы установщика и архива:
 
 ```powershell
 Get-FileHash FutureCode-Portable.zip, FutureCode-Setup.exe -Algorithm SHA256
@@ -46,7 +47,7 @@ Get-FileHash FutureCode-Portable.zip, FutureCode-Setup.exe -Algorithm SHA256
 
 ## Работа с целями
 
-1. Создайте цель, задав название, описание и срок (дату и время).
+1. Создайте цель, задав название, описание, срок (дату и время) и статус. Новая цель может быть создана, активирована или отменена; пустую цель нельзя сразу сделать завершённой. При редактировании поля и выбранный статус сохраняются атомарно.
 2. Добавьте этапы со строго возрастающими сроками. Последний этап может совпадать со сроком цели; ни один этап не может быть позже него.
 3. Переведите цель в статус «Активна» и отмечайте этапы выполненными по порядку.
 4. Последний выполненный этап автоматически завершает активную цель. Приложение выводит диалог «Цель достигнута. Отличная работа!» с названием цели, индикатором 100% и короткой анимацией иконки.
@@ -116,11 +117,13 @@ CI выполняет тесты, собирает оба Windows-дистриб
 
 ## Проверка и документация
 
-Подтверждённая сборка базовой версии 1.3.1: [коммит `c88eba9`](https://github.com/MaximOkleev/Future-code/commit/c88eba91ab6d276eeab86be2cfa0f754537716f7), [CI #48826623444](https://github.com/MaximOkleev/Future-code/actions/runs/48826623444). Статический анализ: [Qodana Community](https://github.com/MaximOkleev/Future-code/actions/workflows/qodana_code_quality.yml). [Qodana для 1.3.2](https://github.com/MaximOkleev/Future-code/actions/runs/48832959057) завершилась с четырьмя рекомендациями (без предупреждений и ошибок). Версию 1.3.3 необходимо собрать и повторно проверить. Это не заменяет ручную проверку приложения на чистой Windows и не является присуждением баллов олимпиады.
+Базовый релиз 1.3.3 проверен автоматическими средствами на коммите [`9cdaa5e`](https://github.com/MaximOkleev/Future-code/commit/9cdaa5eb9b6c50a910d2cab8d2089d788e5226f2): [Windows CI для тега](https://github.com/MaximOkleev/Future-code/actions/runs/48837881288) успешно выполнил тесты, собрал и опубликовал portable, EXE и SHA-256; [Qodana](https://github.com/MaximOkleev/Future-code/actions/runs/48836671714) сообщила об отсутствии новых замечаний. Результаты относятся к базовому коммиту, а не к ещё не проверенной сборке 1.4.0.
 
-- [Документация проекта](docs/project/README.md)
+В исходниках 1.4.0 предусмотрено 49 тестов (45 прежних и четыре новых сценария сохранения статуса). Новая версия должна пройти собственные Windows CI, Qodana и ручную приёмку. Статический анализ и CI не заменяют запуск на чистой Windows и не гарантируют баллы жюри.
+
 - [Техническое задание](docs/project/TASK.md) и [32 критерия, 200 баллов](docs/project/CRITERIA.md)
-- [Архитектура](docs/project/ARCHITECTURE.md), [интерфейс](docs/project/DESIGN.md), [демоданные](docs/project/SEED.md)
-- [План развития](docs/project/PLAN.md), [тестирование](docs/project/TEST_PLAN.md), [процедура ревью](docs/project/REVIEW_PROCEDURE.md)
-- [Чек-лист приёмки 1.3.1](docs/project/reviews/QA-1.3.1-checklist.md) и [регрессия 1.3.3](docs/project/reviews/QA-1.3.3-checklist.md)
-- История изменений: [1.2.0](docs/changelog/1.2.0.md), [1.3.0](docs/changelog/1.3.0.md), [1.3.1](docs/changelog/1.3.1.md), [1.3.2](docs/changelog/1.3.2.md), [1.3.3](docs/changelog/1.3.3.md).
+- [Архитектура и интерфейс](docs/project/ARCHITECTURE.md), [демонстрационные данные](docs/project/SEED.md)
+- [Тестирование, ревью, демонстрация и выпуск](docs/project/TEST_PLAN.md)
+- [Финальный чек-лист 1.4.0](docs/project/reviews/QA-1.4.0-checklist.md)
+- [Ревью базового коммита 9cdaa5e](docs/project/reviews/dev/2026-12-11-9cdaa5e-final-review.md)
+- История изменений: [1.2.0](docs/changelog/1.2.0.md), [1.3.0](docs/changelog/1.3.0.md), [1.3.1](docs/changelog/1.3.1.md), [1.3.2](docs/changelog/1.3.2.md), [1.3.3](docs/changelog/1.3.3.md), [1.4.0](docs/changelog/1.4.0.md).

@@ -12,18 +12,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import java.time.Instant
 import java.time.ZoneId
+import ru.futurecode.domain.model.GoalStatus
 import ru.futurecode.presentation.components.DeadlineFields
 import ru.futurecode.presentation.components.DeadlineInput
 import ru.futurecode.presentation.components.DeadlineResolution
 import ru.futurecode.presentation.components.FormDialog
 import ru.futurecode.presentation.components.FormField
+import ru.futurecode.presentation.components.SelectField
+import ru.futurecode.presentation.components.label
 
 internal data class ItemEditor(
     val heading: String,
     val title: String,
     val description: String,
     val deadline: Instant,
-    val save: suspend (String, String, Instant) -> String?,
+    val status: GoalStatus? = null,
+    val save: suspend (String, String, Instant, GoalStatus?) -> String?,
 )
 
 @Composable
@@ -34,11 +38,12 @@ internal fun ItemEditorDialog(
     saving: Boolean,
     error: String?,
     onDismiss: () -> Unit,
-    onSave: (String, String, Instant) -> Unit,
+    onSave: (String, String, Instant, GoalStatus?) -> Unit,
 ) {
     var title by remember(editor) { mutableStateOf(editor.title) }
     var description by remember(editor) { mutableStateOf(editor.description) }
     var deadline by remember(editor) { mutableStateOf(DeadlineInput.from(editor.deadline, zone)) }
+    var status by remember(editor) { mutableStateOf(editor.status) }
     var attempted by remember(editor) { mutableStateOf(false) }
     val resolution = deadline.resolve(zone)
     FormDialog(
@@ -47,7 +52,7 @@ internal fun ItemEditorDialog(
         onConfirm = {
             attempted = true
             if (title.isNotBlank() && resolution is DeadlineResolution.Valid) {
-                onSave(title, description, resolution.deadline)
+                onSave(title, description, resolution.deadline, status)
             }
         },
         isSaving = saving,
@@ -70,6 +75,22 @@ internal fun ItemEditorDialog(
             multiline = true,
             enabled = !saving,
         )
+        status?.let { selected ->
+            SelectField(
+                label = "Статус",
+                options = GoalStatus.entries,
+                selected = selected,
+                onSelect = { status = it },
+                optionLabel = { it.label },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !saving,
+            )
+            if (editor.status == GoalStatus.COMPLETED && selected == GoalStatus.ACTIVE) {
+                Text("При сохранении будет снята отметка последнего выполненного этапа.", style = MaterialTheme.typography.bodySmall)
+            } else if (selected == GoalStatus.COMPLETED && editor.status != GoalStatus.COMPLETED) {
+                Text("Завершить цель можно только после выполнения всех её этапов.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Text("Срок выполнения", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         DeadlineFields(

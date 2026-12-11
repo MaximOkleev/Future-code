@@ -36,8 +36,8 @@ interface GoalService {
         return Outcome.Success(details)
     }
     suspend fun get(id: Long): Outcome<GoalDetails>
-    suspend fun create(draft: GoalDraft): Outcome<Goal>
-    suspend fun update(id: Long, draft: GoalDraft): Outcome<Goal>
+    suspend fun create(draft: GoalDraft, status: GoalStatus = GoalStatus.CREATED): Outcome<Goal>
+    suspend fun update(id: Long, draft: GoalDraft, status: GoalStatus? = null): Outcome<Goal>
     suspend fun delete(id: Long): Outcome<Unit>
     suspend fun copy(id: Long, newDeadline: Instant): Outcome<GoalDetails>
     suspend fun changeStatus(id: Long, status: GoalStatus): Outcome<GoalDetails>
