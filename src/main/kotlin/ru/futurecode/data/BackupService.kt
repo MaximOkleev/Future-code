@@ -26,7 +26,7 @@ class BackupService(private val databasePath: Path) {
             Class.forName("org.sqlite.JDBC")
             val config = SQLiteConfig().apply {
                 setReadOnly(true)
-                setBusyTimeout(5000)
+                busyTimeout = 5000
             }
             DriverManager.getConnection("jdbc:sqlite:$source", config.toProperties()).use { connection ->
                 val sqlite = connection.unwrap(SQLiteConnection::class.java)
@@ -59,7 +59,7 @@ class BackupService(private val databasePath: Path) {
     }
 
     private fun verifyBackup(path: Path) {
-        val config = SQLiteConfig().apply { setBusyTimeout(5000) }
+        val config = SQLiteConfig().apply { busyTimeout = 5000 }
         DriverManager.getConnection("jdbc:sqlite:$path", config.toProperties()).use { connection ->
             connection.createStatement().use { statement ->
                 // Online backup preserves the source journal mode. Normalize the standalone

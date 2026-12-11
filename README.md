@@ -4,7 +4,7 @@
 
 FutureCode — настольное приложение для Windows, которое помогает формулировать цели, планировать последовательные этапы, контролировать сроки и отслеживать прогресс. Проект разработан по заданию второго тура олимпиады «Физтех.Код будущего». Данные хранятся локально; для работы приложения не нужны интернет, учётная запись или внешний сервер.
 
-**Версия исходников:** 1.3.1. **Последний опубликованный релиз на 07.12.2026:** [1.2.0](https://github.com/MaximOkleev/Future-code/releases/tag/v1.2.0). Сборка 1.3.1 доступна в [артефактах CI](https://github.com/MaximOkleev/Future-code/actions/runs/47895507418). Для публикации 1.3.1 требуется отдельная приёмка и тег.
+**Версия исходников:** 1.3.2. **Последний опубликованный релиз:** [1.3.1](https://github.com/MaximOkleev/Future-code/releases/tag/v1.3.1). Версия 1.3.2 готовится к проверке и публикации.
 
 ## Возможности
 
@@ -21,7 +21,7 @@ FutureCode — настольное приложение для Windows, кот�
 
 ## Интерфейс
 
-Иллюстрации интерфейса предыдущего состояния проекта; отдельные элементы версии 1.3.1 могут отличаться.
+Иллюстрации интерфейса предыдущего состояния проекта; отдельные элементы текущей версии могут отличаться.
 
 ![Главная](docs/screenshots/dashboard.png)
 
@@ -31,7 +31,7 @@ FutureCode — настольное приложение для Windows, кот�
 
 ## Установка и запуск
 
-На странице [Releases](https://github.com/MaximOkleev/Future-code/releases) доступны опубликованные версии. Для сборки 1.3.1 можно скачать артефакт `FutureCode-Windows` из [успешного запуска CI](https://github.com/MaximOkleev/Future-code/actions/runs/47895507418) (может потребоваться вход в GitHub; артефакты имеют ограниченный срок хранения).
+На странице [Releases](https://github.com/MaximOkleev/Future-code/releases) доступны опубликованные версии. Актуальные сборки до публикации релиза можно получить в артефактах [Windows CI](https://github.com/MaximOkleev/Future-code/actions/workflows/windows-ci.yml) (может потребоваться вход в GitHub; артефакты имеют ограниченный срок хранения).
 
 - **Portable:** распакуйте `FutureCode-Portable.zip` целиком и запустите `FutureCode/FutureCode.exe`.
 - **Установщик:** запустите `FutureCode-Setup.exe` и следуйте шагам установки.
@@ -116,11 +116,11 @@ CI выполняет тесты, собирает оба Windows-дистриб
 
 ## Проверка и документация
 
-Последняя подтверждённая сборка кода 1.3.1: [коммит `8f86966`](https://github.com/MaximOkleev/Future-code/commit/8f86966e42b6149669bc30020bd3b824c37e6280), [CI #47895507418](https://github.com/MaximOkleev/Future-code/actions/runs/47895507418) — тесты, portable, EXE и контрольные суммы успешно сформированы. Это не заменяет ручную проверку приложения на чистой Windows и не является присуждением баллов олимпиады.
+Подтверждённая сборка базовой версии 1.3.1: [коммит `c88eba9`](https://github.com/MaximOkleev/Future-code/commit/c88eba91ab6d276eeab86be2cfa0f754537716f7), [CI #48826623444](https://github.com/MaximOkleev/Future-code/actions/runs/48826623444). Статический анализ: [Qodana Community](https://github.com/MaximOkleev/Future-code/actions/workflows/qodana_code_quality.yml). Версию 1.3.2 необходимо собрать и повторно проверить. Это не заменяет ручную проверку приложения на чистой Windows и не является присуждением баллов олимпиады.
 
 - [Документация проекта](docs/project/README.md)
 - [Техническое задание](docs/project/TASK.md) и [32 критерия, 200 баллов](docs/project/CRITERIA.md)
 - [Архитектура](docs/project/ARCHITECTURE.md), [интерфейс](docs/project/DESIGN.md), [демоданные](docs/project/SEED.md)
 - [План развития](docs/project/PLAN.md), [тестирование](docs/project/TEST_PLAN.md), [процедура ревью](docs/project/REVIEW_PROCEDURE.md)
 - [Чек-лист приёмки 1.3.1](docs/project/reviews/QA-1.3.1-checklist.md)
-- История изменений: [1.2.0](docs/changelog/1.2.0.md), [1.3.0](docs/changelog/1.3.0.md), [1.3.1](docs/changelog/1.3.1.md).
+- История изменений: [1.2.0](docs/changelog/1.2.0.md), [1.3.0](docs/changelog/1.3.0.md), [1.3.1](docs/changelog/1.3.1.md), [1.3.2](docs/changelog/1.3.2.md).

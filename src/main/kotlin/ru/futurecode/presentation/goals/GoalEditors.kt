@@ -27,6 +27,7 @@ internal data class ItemEditor(
 )
 
 @Composable
+@Suppress("FunctionName")
 internal fun ItemEditorDialog(
     editor: ItemEditor,
     zone: ZoneId,

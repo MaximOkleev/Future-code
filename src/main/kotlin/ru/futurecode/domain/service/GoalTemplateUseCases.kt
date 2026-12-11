@@ -9,9 +9,9 @@ import ru.futurecode.domain.model.GoalDetails
 import ru.futurecode.domain.model.TaskDraft
 import ru.futurecode.domain.repository.UnitOfWork
 
-public data class GoalTemplate(val title: String, val description: String, val stages: List<String>)
+data class GoalTemplate(val title: String, val description: String, val stages: List<String>)
 
-public val goalTemplates = listOf(
+val goalTemplates = listOf(
     GoalTemplate("Подготовиться к экзамену", "План подготовки с диагностикой и повторением.", listOf("Пройти входной тест", "Составить план подготовки", "Повторить теорию", "Решить практические задания", "Пройти пробный экзамен", "Разобрать ошибки")),
     GoalTemplate("Изучить иностранный язык", "Системное обучение и проверка результата.", listOf("Определить уровень", "Составить расписание", "Повторить базовую лексику", "Изучить грамматику", "Попрактиковать разговорную речь", "Пройти итоговый тест")),
     GoalTemplate("Создать проект", "От идеи до готового результата.", listOf("Определить цель проекта", "Собрать требования", "Создать прототип", "Реализовать основную часть", "Проверить результат", "Подготовить публикацию")),

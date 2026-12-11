@@ -15,6 +15,7 @@ internal class ModalGate {
 internal val LocalModalGate = staticCompositionLocalOf<ModalGate?> { null }
 
 @Composable
+@Suppress("FunctionName")
 internal fun GuardModal(open: Boolean = true) {
     val gate = LocalModalGate.current
     DisposableEffect(gate, open) {

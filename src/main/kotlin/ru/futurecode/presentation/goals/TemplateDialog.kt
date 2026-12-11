@@ -15,6 +15,7 @@ import ru.futurecode.domain.service.previewTemplate
 import ru.futurecode.presentation.components.*
 
 @Composable
+@Suppress("FunctionName")
 internal fun TemplateDialog(clock: Clock, busy: Boolean, error: String?, onDismiss: () -> Unit, onCreate: (GoalTemplate, String, Instant) -> Unit) {
     var template by remember { mutableStateOf(goalTemplates.first()) }
     var name by remember { mutableStateOf(template.title) }

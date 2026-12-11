@@ -15,3 +15,6 @@ exclude:
       - build
       - dist
       - out
+  - name: UnstableApiUsage
+    paths:
+      - settings.gradle.kts

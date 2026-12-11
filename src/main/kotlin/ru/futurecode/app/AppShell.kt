@@ -68,6 +68,7 @@ import ru.futurecode.presentation.theme.FutureCodeTheme
 import ru.futurecode.presentation.theme.ThemeMode
 
 @Composable
+@Suppress("FunctionName")
 fun AppShell(
     navigator: Navigator,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -164,6 +165,7 @@ fun AppShell(
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun Sidebar(
     screen: Screen,
     collapsed: Boolean,
@@ -268,6 +270,7 @@ private fun Sidebar(
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun SidebarItem(destination: Screen, selected: Boolean, collapsed: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val tint = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
@@ -317,6 +320,7 @@ private fun Screen.glyph(): NavGlyph = when (this) {
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun NavIcon(glyph: NavGlyph, color: Color, modifier: Modifier = Modifier.size(20.dp)) {
     Canvas(modifier) {
         val u = minOf(size.width, size.height) / 24f

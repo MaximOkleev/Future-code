@@ -60,6 +60,7 @@ import ru.futurecode.presentation.components.StatusLabel
 import ru.futurecode.presentation.components.formatDeadline
 
 @Composable
+@Suppress("FunctionName")
 fun HistoryScreen(
     goalService: GoalService,
     taskService: TaskService,
@@ -143,6 +144,7 @@ fun HistoryScreen(
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun HistorySummary(history: List<GoalDetails>) {
     val colors = MaterialTheme.colorScheme
     val completedTasks = history.sumOf { it.tasks.count(Task::completed) }
@@ -165,6 +167,7 @@ private fun HistorySummary(history: List<GoalDetails>) {
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun HistoryMetric(label: String, value: Int, glyph: FutureGlyph, accent: Color, modifier: Modifier) {
     Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -176,6 +179,7 @@ private fun HistoryMetric(label: String, value: Int, glyph: FutureGlyph, accent:
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun AchievementCard(details: GoalDetails, clock: Clock, expanded: Boolean, onToggle: () -> Unit, onOpen: () -> Unit) {
     val goal = details.goal
     val colors = MaterialTheme.colorScheme
@@ -231,6 +235,7 @@ private fun AchievementCard(details: GoalDetails, clock: Clock, expanded: Boolea
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun AchievementStage(task: Task, clock: Clock, last: Boolean) {
     val colors = MaterialTheme.colorScheme
     val accent = if (task.completed) colors.tertiary else colors.outline

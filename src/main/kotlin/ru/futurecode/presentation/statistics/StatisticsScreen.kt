@@ -58,6 +58,7 @@ import ru.futurecode.presentation.components.SelectField
 import ru.futurecode.presentation.components.formatDeadline
 
 @Composable
+@Suppress("FunctionName")
 fun StatisticsScreen(service: StatisticsService, clock: Clock, changes: Flow<Unit>) {
     var groups by remember(service) { mutableStateOf<List<ReportGroup>>(emptyList()) }
     var loading by remember(service) { mutableStateOf(true) }
@@ -134,6 +135,7 @@ fun StatisticsScreen(service: StatisticsService, clock: Clock, changes: Flow<Uni
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun StatisticsSummary(groups: List<ReportGroup>) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Обзор всех активных целей", style = MaterialTheme.typography.labelLarge,
@@ -155,6 +157,7 @@ private fun StatisticsSummary(groups: List<ReportGroup>) {
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun CompletionCard(groups: List<ReportGroup>, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val total = groups.sumOf { it.tasks.size }
@@ -196,6 +199,7 @@ private fun CompletionCard(groups: List<ReportGroup>, modifier: Modifier = Modif
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun StatLegend(label: String, count: Int, color: Color) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         Box(Modifier.size(8.dp).background(color, CircleShape))
@@ -205,6 +209,7 @@ private fun StatLegend(label: String, count: Int, color: Color) {
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun ComparisonCard(groups: List<ReportGroup>, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Card(modifier, colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer)) {
@@ -230,6 +235,7 @@ private fun ComparisonCard(groups: List<ReportGroup>, modifier: Modifier = Modif
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun ReportCard(group: ReportGroup, clock: Clock) {
     val colors = MaterialTheme.colorScheme
     val completedColor = if (colors.background.luminance() < 0.5f) Color(0xFFBAB7C3) else Color(0xFF625F69)

@@ -45,6 +45,7 @@ import ru.futurecode.presentation.components.UtilityGlyphTile
 import ru.futurecode.presentation.theme.ThemeMode
 
 @Composable
+@Suppress("FunctionName")
 internal fun HybridSettingsScreen(
     store: SqliteStore,
     theme: ThemeMode,
@@ -173,6 +174,7 @@ internal fun HybridSettingsScreen(
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun ExportSettings(onExport: () -> Unit, savingFile: Boolean, modifier: Modifier) {
     SettingsCard("Экспорт отчёта", "Сохраните отчёт по активным целям и этапам в CSV.", UtilityGlyph.EXPORT, MaterialTheme.colorScheme.primary, modifier) {
         OutlinedButton(onClick = onExport, enabled = !savingFile) { Text("Экспортировать CSV") }
@@ -180,6 +182,7 @@ private fun ExportSettings(onExport: () -> Unit, savingFile: Boolean, modifier: 
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun BackupSettings(onBackup: () -> Unit, savingFile: Boolean, modifier: Modifier) {
     SettingsCard("Резервная копия", "Создайте проверенную копию локальной базы SQLite.", UtilityGlyph.BACKUP, MaterialTheme.colorScheme.secondary, modifier) {
         OutlinedButton(onClick = onBackup, enabled = !savingFile) { Text("Создать резервную копию") }
@@ -187,6 +190,7 @@ private fun BackupSettings(onBackup: () -> Unit, savingFile: Boolean, modifier: 
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun SettingsCard(
     title: String,
     description: String,

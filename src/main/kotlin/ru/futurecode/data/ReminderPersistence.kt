@@ -70,7 +70,7 @@ class ReminderPersistence(private val store: SqliteStore) {
                     Reminder(row[Reminders.id], task, goal.title, snapshot, Instant.ofEpochMilli(row[Reminders.remindAt])),
                     state, snoozed, dismissed,
                 )
-            }.sortedWith(compareBy<ReminderEntry>({ it.state != ReminderState.PENDING }, { it.reminder.deadlineSnapshot }, { it.reminder.id }))
+            }.sortedWith(compareBy({ it.state != ReminderState.PENDING }, { it.reminder.deadlineSnapshot }, { it.reminder.id }))
     }
 
     suspend fun dismiss(id: Long, now: Instant): Boolean = store.writeTransaction(notify = false) {

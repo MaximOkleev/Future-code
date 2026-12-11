@@ -57,6 +57,7 @@ private val futureShapes = Shapes(
 )
 
 @Composable
+@Suppress("FunctionName")
 fun FutureCodeTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
     val dark = when (mode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()

@@ -35,6 +35,7 @@ import ru.futurecode.presentation.components.UtilityGlyphTile
 import ru.futurecode.presentation.components.formatDeadline
 
 @Composable
+@Suppress("FunctionName")
 fun NotificationCenter(
     entries: List<ReminderEntry>,
     now: Instant,

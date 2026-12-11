@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
+@Suppress("FunctionName")
 fun FormField(
     value: String,
     onValueChange: (String) -> Unit,
@@ -63,6 +64,7 @@ fun FormField(
 }
 
 @Composable
+@Suppress("FunctionName")
 fun <T> SelectField(
     label: String,
     options: List<T>,
@@ -100,6 +102,7 @@ fun <T> SelectField(
 }
 
 @Composable
+@Suppress("FunctionName")
 fun FormDialog(
     title: String,
     onDismiss: () -> Unit,
@@ -146,6 +149,7 @@ fun FormDialog(
 }
 
 @Composable
+@Suppress("FunctionName")
 fun ConfirmDialog(
     title: String,
     message: String,

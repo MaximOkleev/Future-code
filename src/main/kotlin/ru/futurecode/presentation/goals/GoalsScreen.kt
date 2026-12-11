@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -52,6 +51,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.onStart
@@ -91,6 +91,7 @@ private data class Confirmation(
 )
 
 @Composable
+@Suppress("FunctionName")
 fun GoalsScreen(
     goalService: GoalService,
     taskService: TaskService,
@@ -125,7 +126,7 @@ fun GoalsScreen(
     LaunchedEffect(clock) {
         while (true) {
             now = clock.instant()
-            delay(30_000)
+            delay(30.seconds)
         }
     }
     LaunchedEffect(selectedId) { scroll.scrollTo(0) }
@@ -496,6 +497,7 @@ private fun goalAccent(status: GoalStatus): Color {
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun GoalProgressBlock(details: GoalDetails, accent: Color) {
     val progress = details.progress.coerceIn(0, 100)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -508,6 +510,7 @@ private fun GoalProgressBlock(details: GoalDetails, accent: Color) {
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun GoalListCard(goal: Goal, details: GoalDetails?, clock: Clock, now: Instant, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val accent = goalAccent(goal.status)
@@ -545,6 +548,7 @@ private fun GoalListCard(goal: Goal, details: GoalDetails?, clock: Clock, now: I
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun TimelineStage(
     task: Task,
     ordinal: Int,
@@ -632,6 +636,7 @@ private fun TimelineStage(
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun GoalCopyDialog(
     goal: Goal,
     clock: Clock,

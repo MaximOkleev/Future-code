@@ -18,8 +18,8 @@ import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.collect
 import ru.futurecode.core.navigation.Navigator
 import ru.futurecode.core.navigation.Screen
 import ru.futurecode.data.SqliteStore
@@ -46,6 +46,7 @@ import ru.futurecode.presentation.theme.FutureCodeTheme
 import ru.futurecode.presentation.theme.ThemeMode
 
 @Composable
+@Suppress("FunctionName")
 fun AppRoot(navigator: Navigator, clock: Clock) {
     var store by remember { mutableStateOf<SqliteStore?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -92,6 +93,7 @@ fun AppRoot(navigator: Navigator, clock: Clock) {
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock, startupNotice: String?) {
     val goals = remember(store) { GoalUseCases(store, clock) }
     val tasks = remember(store) { TaskUseCases(store, clock) }
@@ -276,7 +278,7 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock,
                     is Outcome.Failure -> centerError = result.message
                 }
                 centerLoading = false
-                delay(30_000)
+                delay(30.seconds)
             }
         } finally { centerLoading = false }
     }
@@ -389,6 +391,7 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock,
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun RescheduleDialog(deadline: Instant, clock: Clock, onDismiss: () -> Unit, save: suspend (Instant) -> String?) {
     var input by remember { mutableStateOf(DeadlineInput.from(deadline, clock.zone)) }
     var errors by remember { mutableStateOf<DeadlineResolution.Invalid?>(null) }

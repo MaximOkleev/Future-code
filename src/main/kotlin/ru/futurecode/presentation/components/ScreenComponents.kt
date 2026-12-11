@@ -3,7 +3,6 @@ package ru.futurecode.presentation.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -26,6 +25,7 @@ val GoalStatus.label: String
     }
 
 @Composable
+@Suppress("FunctionName")
 fun StatusLabel(status: GoalStatus, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val (container, content) = when (status) {
@@ -40,15 +40,7 @@ fun StatusLabel(status: GoalStatus, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun GoalProgress(percentage: Int, modifier: Modifier = Modifier) {
-    val progress = percentage.coerceIn(0, 100)
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        FutureProgressTrack(progress, if (progress == 100) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-        Text("$progress%", style = MaterialTheme.typography.labelLarge)
-    }
-}
-
-@Composable
+@Suppress("FunctionName")
 fun EmptyState(title: String, description: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
     Box(modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {

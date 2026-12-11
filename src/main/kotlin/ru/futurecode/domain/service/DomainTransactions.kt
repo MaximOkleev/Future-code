@@ -58,9 +58,9 @@ internal fun Goal.details(tasks: List<Task>): GoalDetails = GoalDetails(this, ta
 internal fun RepositoryTransaction.recalculate(goal: Goal, now: Instant): Goal {
     val stages = tasks.list(goal.id)
     val allComplete = stages.isNotEmpty() && stages.all(Task::completed)
-    val updated = when {
-        goal.status == GoalStatus.ACTIVE && allComplete -> goal.copy(status = GoalStatus.COMPLETED, completedAt = now)
-        goal.status == GoalStatus.COMPLETED && !allComplete -> goal.copy(status = GoalStatus.ACTIVE, completedAt = null)
+    val updated = when (goal.status) {
+        GoalStatus.ACTIVE -> if (allComplete) goal.copy(status = GoalStatus.COMPLETED, completedAt = now) else goal
+        GoalStatus.COMPLETED -> if (!allComplete) goal.copy(status = GoalStatus.ACTIVE, completedAt = null) else goal
         else -> goal
     }
     if (updated != goal) goals.update(updated)

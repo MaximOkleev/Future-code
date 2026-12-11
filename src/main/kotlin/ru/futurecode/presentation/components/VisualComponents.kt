@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 internal enum class FutureGlyph { TARGET, ACTIVE, SUCCESS, ALERT, GOAL, CALENDAR }
 
 @Composable
+@Suppress("FunctionName")
 internal fun FutureGlyphTile(glyph: FutureGlyph, accent: Color, modifier: Modifier = Modifier) {
     Box(modifier.size(34.dp).background(accent.copy(alpha = 0.13f), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(21.dp)) {
@@ -56,6 +57,7 @@ internal fun FutureGlyphTile(glyph: FutureGlyph, accent: Color, modifier: Modifi
 }
 
 @Composable
+@Suppress("FunctionName")
 internal fun FutureProgressTrack(percentage: Int, accent: Color, modifier: Modifier = Modifier) {
     val fraction = percentage.coerceIn(0, 100) / 100f
     val track = MaterialTheme.colorScheme.outlineVariant

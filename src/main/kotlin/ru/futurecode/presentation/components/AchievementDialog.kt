@@ -14,6 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
+@Suppress("FunctionName")
 internal fun AchievementDialog(onClose: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     AlertDialog(

@@ -45,6 +45,7 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.onStart
@@ -93,6 +94,7 @@ private val dateFormat = DateTimeFormatter.ofPattern("d MMMM uuuu", russian)
 private val timeFormat = DateTimeFormatter.ofPattern("HH:mm", russian)
 
 @Composable
+@Suppress("FunctionName")
 fun CalendarScreen(
     goalService: GoalService,
     taskService: TaskService,
@@ -113,7 +115,7 @@ fun CalendarScreen(
     LaunchedEffect(clock) {
         while (true) {
             now = clock.instant()
-            delay(30_000)
+            delay(30.seconds)
         }
     }
 
@@ -193,6 +195,7 @@ fun CalendarScreen(
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun MonthCard(
     month: YearMonth,
     selected: LocalDate,
@@ -272,6 +275,7 @@ private fun MonthCard(
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun DayCell(
     date: LocalDate,
     chosen: Boolean,
@@ -308,6 +312,7 @@ private fun DayCell(
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun CalendarLegend(kind: DeadlineKind, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(Modifier.size(7.dp).background(kind.tint(), CircleShape))
@@ -316,6 +321,7 @@ private fun CalendarLegend(kind: DeadlineKind, label: String) {
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun EventsCard(
     selected: LocalDate,
     events: List<CalendarDeadline>,

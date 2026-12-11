@@ -41,6 +41,7 @@ import ru.futurecode.presentation.components.UtilityGlyphTile
 import ru.futurecode.presentation.components.formatDeadline
 
 @Composable
+@Suppress("FunctionName")
 fun ReminderDialog(
     reminder: Reminder,
     onOpen: () -> Unit,

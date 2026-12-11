@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 internal enum class UtilityGlyph { THEME, BELL, EXPORT, BACKUP, FOLDER, OPEN, CALENDAR, CHECK, CLOSE }
 
 @Composable
+@Suppress("FunctionName")
 internal fun UtilityGlyphTile(glyph: UtilityGlyph, accent: Color, modifier: Modifier = Modifier) {
     Box(
         modifier.size(38.dp).background(accent.copy(alpha = 0.13f), RoundedCornerShape(10.dp)),
@@ -29,6 +30,7 @@ internal fun UtilityGlyphTile(glyph: UtilityGlyph, accent: Color, modifier: Modi
 }
 
 @Composable
+@Suppress("FunctionName")
 internal fun UtilityGlyphIcon(glyph: UtilityGlyph, accent: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(20.dp)) {
         val u = minOf(size.width, size.height) / 24f

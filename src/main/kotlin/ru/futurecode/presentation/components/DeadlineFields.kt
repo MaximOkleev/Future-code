@@ -97,6 +97,7 @@ fun formatDeadline(deadline: Instant, zone: ZoneId): String {
 }
 
 @Composable
+@Suppress("FunctionName")
 fun DeadlineFields(
     input: DeadlineInput,
     onInputChange: (DeadlineInput) -> Unit,
@@ -165,6 +166,7 @@ fun DeadlineFields(
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun DeadlineDateDialog(initial: LocalDate, today: LocalDate, onDismiss: () -> Unit, onSelect: (LocalDate) -> Unit) {
     val colors = MaterialTheme.colorScheme
     var picked by remember { mutableStateOf(initial) }
@@ -235,6 +237,7 @@ private fun DeadlineDateDialog(initial: LocalDate, today: LocalDate, onDismiss: 
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun MonthArrow(label: String, description: String, enabled: Boolean, onClick: () -> Unit) {
     IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(36.dp).semantics { contentDescription = description }) {
         Text(label, style = MaterialTheme.typography.titleLarge)
@@ -242,6 +245,7 @@ private fun MonthArrow(label: String, description: String, enabled: Boolean, onC
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun DeadlineTimeDialog(initial: LocalTime, onDismiss: () -> Unit, onSelect: (LocalTime) -> Unit) {
     var hour by remember { mutableStateOf(initial.hour) }
     var minute by remember { mutableStateOf(initial.minute) }

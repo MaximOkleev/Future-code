@@ -27,11 +27,12 @@ import ru.futurecode.domain.model.GoalDetails
 import ru.futurecode.domain.model.Task
 
 @Composable
+@Suppress("FunctionName")
 internal fun ActivityCard(details: List<GoalDetails>, now: Instant, zone: ZoneId) {
     val colors = MaterialTheme.colorScheme
     val today = now.atZone(zone).toLocalDate()
     val days = (6L downTo 0L).map { today.minusDays(it) }
-    val counts = details.flatMap { it.tasks }.filter(Task::completed).mapNotNull { it.completedAt }
+    val counts = details.asSequence().flatMap { it.tasks }.filter(Task::completed).mapNotNull { it.completedAt }
         .filter { it <= now }.groupingBy { it.atZone(zone).toLocalDate() }.eachCount()
     val values = days.map { counts[it] ?: 0 }
     val max = (values.maxOrNull() ?: 0).coerceAtLeast(1)

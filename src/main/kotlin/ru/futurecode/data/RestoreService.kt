@@ -58,7 +58,9 @@ internal class RestoreService(database: Path, private val clock: Clock) {
         } finally { Files.deleteIfExists(candidate) }
     }
 
-    suspend fun cancel(): Unit = withContext(Dispatchers.IO) { Files.deleteIfExists(pending); Unit }
+    suspend fun cancel() {
+        withContext(Dispatchers.IO) { Files.deleteIfExists(pending) }
+    }
 
     suspend fun applyPending(): Boolean = withContext(Dispatchers.IO) {
         if (!isPending()) return@withContext false
@@ -77,7 +79,7 @@ internal class RestoreService(database: Path, private val clock: Clock) {
 
     private fun verify(path: Path): Int {
         Class.forName("org.sqlite.JDBC")
-        val config = SQLiteConfig().apply { setReadOnly(true); setBusyTimeout(5000) }
+        val config = SQLiteConfig().apply { setReadOnly(true); busyTimeout = 5000 }
         return DriverManager.getConnection("jdbc:sqlite:$path", config.toProperties()).use { connection ->
             connection.createStatement().use { statement ->
                 statement.executeQuery("PRAGMA integrity_check").use { rows ->

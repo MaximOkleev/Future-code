@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import java.time.Clock
 import java.time.Instant
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.onStart
@@ -59,6 +60,7 @@ private data class DashboardMetric(val label: String, val value: Int, val accent
 private data class DashboardStage(val goal: GoalDetails, val task: Task, val current: Boolean)
 
 @Composable
+@Suppress("FunctionName")
 fun DashboardScreen(
     goalService: GoalService,
     taskService: TaskService,
@@ -75,7 +77,7 @@ fun DashboardScreen(
     LaunchedEffect(clock) {
         while (true) {
             now = clock.instant()
-            delay(30_000)
+            delay(30.seconds)
         }
     }
 
@@ -156,6 +158,7 @@ fun DashboardScreen(
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun SectionHeading(title: String, subtitle: String) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
@@ -164,6 +167,7 @@ private fun SectionHeading(title: String, subtitle: String) {
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun MetricCard(metric: DashboardMetric, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier.heightIn(min = 100.dp),
@@ -178,6 +182,7 @@ private fun MetricCard(metric: DashboardMetric, modifier: Modifier = Modifier) {
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun ActiveGoalCard(details: GoalDetails, clock: Clock, now: Instant, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val goal = details.goal
@@ -209,6 +214,7 @@ private fun ActiveGoalCard(details: GoalDetails, clock: Clock, now: Instant, mod
 }
 
 @Composable
+@Suppress("FunctionName")
 private fun StageCard(stage: DashboardStage, clock: Clock, now: Instant, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val overdue = stage.task.deadline < now
