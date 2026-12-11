@@ -2,7 +2,11 @@ package ru.futurecode.domain.model
 
 import java.time.Instant
 
-enum class GoalStatus { CREATED, ACTIVE, COMPLETED, CANCELLED }
+enum class GoalStatus {
+    CREATED, ACTIVE, COMPLETED, CANCELLED;
+
+    val acceptsReminders: Boolean get() = this == CREATED || this == ACTIVE
+}
 
 data class Goal(
     val id: Long,

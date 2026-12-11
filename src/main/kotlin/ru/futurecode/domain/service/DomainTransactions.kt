@@ -1,6 +1,7 @@
 package ru.futurecode.domain.service
 
 import java.time.Instant
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CancellationException
 import ru.futurecode.domain.model.Goal
@@ -34,18 +35,12 @@ internal fun RepositoryTransaction.goal(id: Long): Goal =
 internal fun RepositoryTransaction.task(id: Long): Task =
     tasks.find(id) ?: reject(ErrorCode.NOT_FOUND, "Задача не найдена.")
 
-internal fun Goal.requireEditable() {
-    if (status == GoalStatus.CANCELLED) {
-        reject(ErrorCode.INVALID_STATUS, "Сначала восстановите отменённую цель.")
-    }
-}
+internal fun Instant.deadlinePrecision(zone: ZoneId): Instant =
+    databasePrecision().atZone(zone).truncatedTo(ChronoUnit.MINUTES).toInstant().databasePrecision()
 
-internal fun Goal.requireOpen() {
-    requireEditable()
-    if (status == GoalStatus.COMPLETED) {
-        reject(ErrorCode.INVALID_STATUS, "Сначала откройте завершённую цель.")
-    }
-}
+internal fun sameDeadlineMinute(first: Instant, second: Instant, zone: ZoneId): Boolean =
+    first.atZone(zone).toLocalDateTime().truncatedTo(ChronoUnit.MINUTES) ==
+        second.atZone(zone).toLocalDateTime().truncatedTo(ChronoUnit.MINUTES)
 
 fun progressPercent(tasks: List<Task>): Int {
     if (tasks.isEmpty()) return 0
@@ -55,13 +50,18 @@ fun progressPercent(tasks: List<Task>): Int {
 
 internal fun Goal.details(tasks: List<Task>): GoalDetails = GoalDetails(this, tasks, progressPercent(tasks))
 
-internal fun RepositoryTransaction.recalculate(goal: Goal, now: Instant): Goal {
+internal fun RepositoryTransaction.recalculate(goal: Goal, now: Instant, activateCreated: Boolean = false): Goal {
     val stages = tasks.list(goal.id)
     val allComplete = stages.isNotEmpty() && stages.all(Task::completed)
     val updated = when (goal.status) {
+        GoalStatus.CREATED -> when {
+            allComplete -> goal.copy(status = GoalStatus.COMPLETED, completedAt = now)
+            activateCreated -> goal.copy(status = GoalStatus.ACTIVE)
+            else -> goal
+        }
         GoalStatus.ACTIVE -> if (allComplete) goal.copy(status = GoalStatus.COMPLETED, completedAt = now) else goal
         GoalStatus.COMPLETED -> if (!allComplete) goal.copy(status = GoalStatus.ACTIVE, completedAt = null) else goal
-        else -> goal
+        GoalStatus.CANCELLED -> goal
     }
     if (updated != goal) goals.update(updated)
     return updated

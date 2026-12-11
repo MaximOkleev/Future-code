@@ -49,6 +49,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.onStart
+import ru.futurecode.domain.model.formatDeadlineTime
 import ru.futurecode.domain.model.GoalStatus
 import ru.futurecode.domain.service.GoalService
 import ru.futurecode.domain.service.Outcome
@@ -91,7 +92,6 @@ private fun DeadlineKind.tint(): Color {
 private val russian = Locale.forLanguageTag("ru-RU")
 private val monthFormat = DateTimeFormatter.ofPattern("LLLL uuuu", russian)
 private val dateFormat = DateTimeFormatter.ofPattern("d MMMM uuuu", russian)
-private val timeFormat = DateTimeFormatter.ofPattern("HH:mm", russian)
 
 @Composable
 @Suppress("FunctionName")
@@ -366,7 +366,7 @@ private fun EventsCard(
                             horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             Box(Modifier.size(7.dp).background(accent, CircleShape))
                             Text(label, Modifier.weight(1f), color = accent, style = MaterialTheme.typography.labelSmall)
-                            Text(timeFormat.format(item.deadline.atZone(clock.zone)),
+                            Text(formatDeadlineTime(item.deadline, clock.zone),
                                 style = MaterialTheme.typography.labelMedium)
                         }
                         Text(item.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)

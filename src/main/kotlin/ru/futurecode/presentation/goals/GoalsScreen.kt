@@ -62,6 +62,7 @@ import ru.futurecode.domain.model.GoalDraft
 import ru.futurecode.domain.model.GoalStatus
 import ru.futurecode.domain.model.Task
 import ru.futurecode.domain.model.TaskDraft
+import ru.futurecode.domain.service.deadlinePrecision
 import ru.futurecode.domain.service.GoalService
 import ru.futurecode.domain.service.GoalTemplateUseCases
 import ru.futurecode.domain.service.Outcome
@@ -140,7 +141,7 @@ fun GoalsScreen(
     fun taskEditor(goalId: Long, task: Task? = null, copy: Boolean = false): ItemEditor {
         val lastDeadline = details?.takeIf { it.goal.id == goalId }?.tasks?.lastOrNull()?.deadline
         val deadline = if (copy || task == null) {
-            lastDeadline?.plus(1, ChronoUnit.MINUTES) ?: clock.instant().plus(1, ChronoUnit.DAYS)
+            (lastDeadline?.plus(1, ChronoUnit.MINUTES) ?: clock.instant().plus(1, ChronoUnit.DAYS)).deadlinePrecision(clock.zone)
         } else task.deadline
         return ItemEditor(
             heading = if (copy) "Копирование задачи" else if (task == null) "Новая задача" else "Редактирование задачи",
@@ -171,7 +172,7 @@ fun GoalsScreen(
         }
     }
     fun createGoal() {
-        edit(ItemEditor("Новая цель", "", "", clock.instant().plus(7, ChronoUnit.DAYS), GoalStatus.CREATED) { name, description, due, status ->
+        edit(ItemEditor("Новая цель", "", "", clock.instant().plus(7, ChronoUnit.DAYS).deadlinePrecision(clock.zone), GoalStatus.CREATED) { name, description, due, status ->
             when (val result = goalService.create(GoalDraft(name, description, due), status ?: GoalStatus.CREATED)) {
                 is Outcome.Failure -> result.message
                 is Outcome.Success -> {
@@ -295,7 +296,7 @@ fun GoalsScreen(
                             StatusLabel(goal.status)
                         }
                         Text(goal.description.ifBlank { "Описание пока не добавлено." }, style = MaterialTheme.typography.bodyMedium)
-                        Text("Срок: ${formatDeadline(goal.deadline, clock.zone)}", color = if (goal.status == GoalStatus.ACTIVE && goal.deadline < now) colors.error else colors.onSurfaceVariant)
+                        Text("Срок: ${formatDeadline(goal.deadline, clock.zone)}", color = if (goal.status.acceptsReminders && goal.deadline < now) colors.error else colors.onSurfaceVariant)
                         GoalProgressBlock(current, goalAccent(goal.status))
                         SelectField(
                             label = "Статус",
@@ -326,9 +327,9 @@ fun GoalsScreen(
                                 }
                             },
                         )
-                        if (cancelled) Text("Для изменения цели и её этапов восстановите статус «Активна».", style = MaterialTheme.typography.bodySmall)
+                        if (cancelled) Text("Данные можно редактировать. Для выполнения этапов восстановите цель.", style = MaterialTheme.typography.bodySmall)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(enabled = !busy && !cancelled, onClick = {
+                            OutlinedButton(enabled = !busy, onClick = {
                                 edit(ItemEditor("Редактирование цели", goal.title, goal.description, goal.deadline, goal.status) { name, description, due, status ->
                                     when (val result = goalService.update(goal.id, GoalDraft(name, description, due), status?.takeIf { it != goal.status })) {
                                         is Outcome.Failure -> result.message
@@ -342,14 +343,14 @@ fun GoalsScreen(
                                 })
                             }) { Text("Редактировать") }
                             OutlinedButton(enabled = !busy, onClick = { copying = goal; editorError = null }) { Text("Копировать") }
-                            TextButton(enabled = !busy && !cancelled, onClick = {
+                            TextButton(enabled = !busy, onClick = {
                                 confirmation = Confirmation("Удалить цель?", "Будут удалены цель «${goal.title}» и все её задачи.", destructive = true) {
                                     when (val result = goalService.delete(goal.id)) {
                                         is Outcome.Failure -> result.message
                                         is Outcome.Success -> { selectedId = null; details = null; null }
                                     }
                                 }
-                            }) { Text("Удалить", color = if (!busy && !cancelled) colors.error else colors.onSurfaceVariant) }
+                            }) { Text("Удалить", color = if (!busy) colors.error else colors.onSurfaceVariant) }
                         }
                     }
                 }
@@ -358,9 +359,9 @@ fun GoalsScreen(
                         Text("Этапы достижения", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                         Text("${current.tasks.count(Task::completed)} из ${current.tasks.size} выполнено", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     }
-                    Button(enabled = !busy && !cancelled && !closed, onClick = { edit(taskEditor(goal.id)) }) { Text("+ Добавить задачу") }
+                    Button(enabled = !busy, onClick = { edit(taskEditor(goal.id)) }) { Text("+ Добавить задачу") }
                 }
-                if (closed) Text("Чтобы добавить или удалить этап, откройте цель снова через поле «Статус».", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                if (closed) Text("Добавление нового этапа возобновит цель, сохранив выполненные этапы.", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 if (current.tasks.isEmpty()) EmptyState("Этапов пока нет", "Добавьте первую задачу для достижения цели.")
                 Column(Modifier.fillMaxWidth()) {
                     current.tasks.forEachIndexed { index, task ->
@@ -370,12 +371,12 @@ fun GoalsScreen(
                             first = index == 0,
                             last = index == current.tasks.lastIndex,
                             current = task.id == nextId && !cancelled,
-                            overdue = !task.completed && goal.status == GoalStatus.ACTIVE && task.deadline < now,
+                            overdue = !task.completed && goal.status.acceptsReminders && task.deadline < now,
                             cancelled = cancelled,
                             active = goal.status == GoalStatus.ACTIVE,
                             clock = clock,
-                            canEdit = !busy && !cancelled,
-                            canCopyDelete = !busy && !cancelled && !closed,
+                            canEdit = !busy,
+                            canToggle = !busy && !cancelled,
                             onToggle = { completed ->
                                 launchAction {
                                     when (val result = taskService.setCompleted(task.id, completed)) {
@@ -522,7 +523,7 @@ private fun GoalListCard(goal: Goal, details: GoalDetails?, clock: Clock, now: I
     val colors = MaterialTheme.colorScheme
     val accent = goalAccent(goal.status)
     val next = details?.tasks?.firstOrNull { !it.completed }
-    val overdue = goal.status == GoalStatus.ACTIVE && goal.deadline < now
+    val overdue = goal.status.acceptsReminders && goal.deadline < now
     Card(onClick = onClick, modifier = modifier.heightIn(min = 180.dp), colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -567,7 +568,7 @@ private fun TimelineStage(
     active: Boolean,
     clock: Clock,
     canEdit: Boolean,
-    canCopyDelete: Boolean,
+    canToggle: Boolean,
     onToggle: (Boolean) -> Unit,
     onEdit: () -> Unit,
     onCopy: () -> Unit,
@@ -622,7 +623,7 @@ private fun TimelineStage(
                     Checkbox(
                         checked = task.completed,
                         modifier = Modifier.semantics { contentDescription = "Выполнено: ${task.title}" },
-                        enabled = canEdit,
+                        enabled = canToggle,
                         onCheckedChange = onToggle,
                     )
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -634,8 +635,8 @@ private fun TimelineStage(
                 if (task.description.isNotBlank()) Text(task.description, Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(enabled = canEdit, onClick = onEdit) { Text("Редактировать") }
-                    TextButton(enabled = canCopyDelete, onClick = onCopy) { Text("Копировать") }
-                    TextButton(enabled = canCopyDelete, onClick = onDelete) { Text("Удалить", color = if (canCopyDelete) colors.error else colors.onSurfaceVariant) }
+                    TextButton(enabled = canEdit, onClick = onCopy) { Text("Копировать") }
+                    TextButton(enabled = canEdit, onClick = onDelete) { Text("Удалить", color = if (canEdit) colors.error else colors.onSurfaceVariant) }
                 }
             }
         }
@@ -652,7 +653,7 @@ private fun GoalCopyDialog(
     onDismiss: () -> Unit,
     onCopy: (Instant) -> Unit,
 ) {
-    var input by remember(goal) { mutableStateOf(DeadlineInput.from(goal.deadline, clock.zone)) }
+    var input by remember(goal) { mutableStateOf(DeadlineInput.from(goal.deadline.deadlinePrecision(clock.zone), clock.zone)) }
     var attempted by remember(goal) { mutableStateOf(false) }
     val resolution = input.resolve(clock.zone)
     FormDialog(
@@ -666,7 +667,7 @@ private fun GoalCopyDialog(
             if (resolution is DeadlineResolution.Valid) onCopy(resolution.deadline)
         },
     ) {
-        Text("Копия «${goal.title}» получит статус «Создана». Отметки выполнения сбросятся, сроки этапов сдвинутся на разницу сроков целей.")
+        Text("Копия «${goal.title}» получит статус «Создана». Отметки выполнения сбросятся, сроки этапов сдвинутся на разницу сроков целей с точностью до минуты.")
         DeadlineFields(input, { input = it }, enabled = !busy, errors = if (attempted) resolution as? DeadlineResolution.Invalid else null, zone = clock.zone)
     }
 }

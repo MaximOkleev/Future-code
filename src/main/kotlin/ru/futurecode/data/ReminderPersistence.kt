@@ -6,7 +6,6 @@ import org.jetbrains.exposed.sql.Table
 import org.jetbrains.exposed.sql.insertIgnore
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.update
-import ru.futurecode.domain.model.GoalStatus
 import ru.futurecode.domain.model.Reminder
 import ru.futurecode.domain.model.Task
 import ru.futurecode.notifications.ReminderEntry
@@ -48,7 +47,7 @@ class ReminderPersistence(private val store: SqliteStore) {
         taskMap.values.forEach { (goal, task) ->
             val generation = generations.getValue(task.id)
             val key = Triple(task.id, task.deadline.toEpochMilli(), generation)
-            if (goal.status == GoalStatus.ACTIVE && !task.completed && task.deadline <= latest && key !in existing) {
+            if (goal.status.acceptsReminders && !task.completed && task.deadline <= latest && key !in existing) {
                 Reminders.insertIgnore {
                     it[taskId] = task.id
                     it[deadlineSnapshot] = task.deadline.toEpochMilli()
@@ -65,7 +64,7 @@ class ReminderPersistence(private val store: SqliteStore) {
                 val dismissed = row[Reminders.dismissedAt]?.let(Instant::ofEpochMilli)
                 val snoozed = row[Reminders.snoozedUntil]?.let(Instant::ofEpochMilli)
                 val state = if (row[Reminders.generation] != generations[task.id]) ReminderState.RESCHEDULED
-                    else reminderState(now, task.deadline, snapshot, task.completed, goal.status == GoalStatus.ACTIVE, dismissed, snoozed, latest)
+                    else reminderState(now, task.deadline, snapshot, task.completed, goal.status.acceptsReminders, dismissed, snoozed, latest)
                 ReminderEntry(
                     Reminder(row[Reminders.id], task, goal.title, snapshot, Instant.ofEpochMilli(row[Reminders.remindAt])),
                     state, snoozed, dismissed,
@@ -91,7 +90,7 @@ class ReminderPersistence(private val store: SqliteStore) {
         val task = SqliteRepositories.tasks.find(row[Reminders.taskId]) ?: return@writeTransaction false
         val goal = SqliteRepositories.goals.find(task.goalId) ?: return@writeTransaction false
         val generation = Tasks.selectAll().where { Tasks.id eq task.id }.single()[Tasks.reminderGeneration]
-        if (task.completed || goal.status != GoalStatus.ACTIVE || task.deadline.toEpochMilli() != row[Reminders.deadlineSnapshot] || generation != row[Reminders.generation]) return@writeTransaction false
+        if (task.completed || !goal.status.acceptsReminders || task.deadline.toEpochMilli() != row[Reminders.deadlineSnapshot] || generation != row[Reminders.generation]) return@writeTransaction false
         Reminders.update({ Reminders.id eq id }) { it[snoozedUntil] = until.toEpochMilli() }
         true
     }

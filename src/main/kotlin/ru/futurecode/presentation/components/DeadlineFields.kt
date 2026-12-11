@@ -40,6 +40,8 @@ import java.time.format.ResolverStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
+import ru.futurecode.domain.model.formatStoredDeadline
+
 private val dateFormat = DateTimeFormatter.ofPattern("dd.MM.uuuu", Locale.ROOT)
     .withResolverStyle(ResolverStyle.STRICT)
 private val timeFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
@@ -91,10 +93,7 @@ sealed interface DeadlineResolution {
     data class Invalid(val dateError: String? = null, val timeError: String? = null) : DeadlineResolution
 }
 
-fun formatDeadline(deadline: Instant, zone: ZoneId): String {
-    val local = DeadlineInput.from(deadline, zone)
-    return "${local.date} ${local.time}"
-}
+fun formatDeadline(deadline: Instant, zone: ZoneId): String = formatStoredDeadline(deadline, zone)
 
 @Composable
 @Suppress("FunctionName")
@@ -140,7 +139,14 @@ fun DeadlineFields(
                 }
             }
         }
-        Text("Можно выбрать срок или ввести его вручную.", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        Text("Можно выбрать срок или ввести его вручную (с точностью до минуты).", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        val resolved = input.resolve(zone)
+        if (resolved is DeadlineResolution.Valid) {
+            val exact = formatDeadline(resolved.deadline, zone)
+            if (exact != "${input.date.trim()} ${input.time.trim()}") {
+                Text("Сохранённый точный срок: $exact. При изменении даты или времени используется точность до минуты.", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            }
+        }
     }
     if (dateOpen && enabled) {
         DeadlineDateDialog(

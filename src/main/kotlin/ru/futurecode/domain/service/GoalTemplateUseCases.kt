@@ -19,7 +19,7 @@ val goalTemplates = listOf(
 )
 
 internal fun templateDrafts(template: GoalTemplate, deadline: Instant, clock: Clock): List<TaskDraft> {
-    val end = deadline.databasePrecision()
+    val end = deadline.deadlinePrecision(clock.zone)
     if (template !in goalTemplates) reject(ErrorCode.CONFLICT, "Неизвестный шаблон.")
     val today = LocalDate.now(clock)
     val lastDay = end.atZone(clock.zone).toLocalDate()
@@ -48,7 +48,7 @@ class GoalTemplateUseCases(unitOfWork: UnitOfWork, private val clock: Clock) {
 
     suspend fun create(template: GoalTemplate, name: String, deadline: Instant): Outcome<GoalDetails> = transaction.write {
         val title = title(name)
-        val end = deadline.databasePrecision()
+        val end = deadline.deadlinePrecision(clock.zone)
         val drafts = templateDrafts(template, end, clock)
         val goal = goals.insert(GoalDraft(title, template.description, end), clock.instant().databasePrecision())
         goal.details(drafts.mapIndexed { index, draft -> tasks.insert(goal.id, draft, index + 1) })

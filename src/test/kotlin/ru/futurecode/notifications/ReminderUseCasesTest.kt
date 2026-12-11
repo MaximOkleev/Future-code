@@ -45,10 +45,10 @@ class ReminderUseCasesTest {
                 }
             }
             val service = ReminderUseCases(store, interleaved, clock)
-            val moved = service.reschedule(fixture.first, now.plusSeconds(3700)).value()
+            val moved = service.reschedule(fixture.first, now.plusSeconds(3720)).value()
             assertEquals("Новое название", moved.title)
             assertEquals("Новые детали", moved.description)
-            assertEquals(now.plusSeconds(3700), moved.deadline)
+            assertEquals(now.plusSeconds(3720), moved.deadline)
         }
     }
 
@@ -80,16 +80,16 @@ class ReminderUseCasesTest {
             assertEquals(ErrorCode.INVALID_DEADLINE, (failure as Outcome.Failure).code)
             val unchanged = store.read { tasks.find(fixture.first)!! }
             assertEquals(now.plusSeconds(3600), unchanged.deadline)
-            val moved = fixture.reminders.reschedule(fixture.first, now.plusSeconds(3700)).value()
+            val moved = fixture.reminders.reschedule(fixture.first, now.plusSeconds(3720)).value()
             assertEquals("Повторить алгоритмы", moved.title)
             assertEquals("Решить упражнения", moved.description)
             assertTrue(fixture.reminders.due(now).value().none { it.task.id == fixture.first })
-            assertEquals(moved.deadline, fixture.reminders.due(now.plusSeconds(100)).value().single { it.task.id == fixture.first }.deadlineSnapshot)
+            assertEquals(moved.deadline, fixture.reminders.due(now.plusSeconds(120)).value().single { it.task.id == fixture.first }.deadlineSnapshot)
         }
     }
 
     @Test
-    fun `T16 completion from reminder uses ordered completion and active-only filtering`(@TempDir directory: Path) = runBlocking {
+    fun `T16 completion from reminder uses ordered completion and cancelled-goal filtering`(@TempDir directory: Path) = runBlocking {
         SqliteStore.open(directory.resolve("reminders.sqlite3"), clock).use { store ->
             val fixture = fixture(store)
             val rejected = fixture.reminders.complete(fixture.second)
@@ -99,6 +99,56 @@ class ReminderUseCasesTest {
             assertTrue(fixture.reminders.due(now).value().none { it.task.id == fixture.first })
             GoalUseCases(store, clock).changeStatus(fixture.goal, GoalStatus.CANCELLED).value()
             assertTrue(fixture.reminders.due(now.plusSeconds(3600)).value().none { it.task.goalId == fixture.goal })
+        }
+    }
+
+    @Test
+    fun `created goal receives reminders and snooze survives until activation and completion`(@TempDir directory: Path) = runBlocking {
+        val path = directory.resolve("created.sqlite3")
+        val ids = SqliteStore.open(path, clock).use { store ->
+            val goals = GoalUseCases(store, clock)
+            val tasks = TaskUseCases(store, clock)
+            val service = ReminderUseCases(store, tasks, clock)
+            val goal = goals.create(GoalDraft("Созданная цель", "", now.plusSeconds(10800))).value()
+            val first = tasks.create(goal.id, TaskDraft("Первый", "", now.plusSeconds(3600))).value()
+            val second = tasks.create(goal.id, TaskDraft("Второй", "", now.plusSeconds(7200))).value()
+            val pending = service.due(now).value().single { it.task.id == first.id }
+            service.snooze(pending.id, 5).value()
+            assertTrue(service.due(now.plusSeconds(299)).value().none { it.id == pending.id })
+            assertEquals(GoalStatus.CREATED, goals.get(goal.id).value().goal.status)
+            Triple(goal.id, first.id, second.id)
+        }
+        SqliteStore.open(path, clock).use { store ->
+            val goals = GoalUseCases(store, clock)
+            val service = ReminderUseCases(store, TaskUseCases(store, clock), clock)
+            assertTrue(service.due(now.plusSeconds(300)).value().any { it.task.id == ids.second })
+            assertEquals(ErrorCode.INVALID_SEQUENCE, (service.complete(ids.third) as Outcome.Failure).code)
+            assertEquals(GoalStatus.CREATED, goals.get(ids.first).value().goal.status)
+            assertEquals(GoalStatus.ACTIVE, service.complete(ids.second).value().goalStatus)
+            assertTrue(service.complete(ids.third).value().goalJustCompleted)
+            assertEquals(GoalStatus.COMPLETED, goals.get(ids.first).value().goal.status)
+            assertTrue(service.due(now.plusSeconds(7200)).value().none { it.task.goalId == ids.first })
+        }
+    }
+
+    @Test
+    fun `created reminder can be moved and dismissed while cancelled reminders stay inactive`(@TempDir directory: Path) = runBlocking {
+        SqliteStore.open(directory.resolve("created-actions.sqlite3"), clock).use { store ->
+            val goals = GoalUseCases(store, clock)
+            val tasks = TaskUseCases(store, clock)
+            val service = ReminderUseCases(store, tasks, clock)
+            val goal = goals.create(GoalDraft("Созданная цель", "", now.plusSeconds(7200))).value()
+            val task = tasks.create(goal.id, TaskDraft("Этап", "", now.plusSeconds(3600))).value()
+            val original = service.due(now).value().single { it.task.id == task.id }
+            service.reschedule(task.id, now.plusSeconds(3660)).value()
+            assertTrue(service.due(now).value().none { it.task.id == task.id })
+            val renewed = service.due(now.plusSeconds(60)).value().single { it.task.id == task.id }
+            assertTrue(original.id != renewed.id)
+            service.dismiss(renewed.id).value()
+            assertTrue(service.due(now.plusSeconds(120)).value().none { it.task.id == task.id })
+            goals.changeStatus(goal.id, GoalStatus.CANCELLED).value()
+            assertEquals(ErrorCode.INVALID_STATUS, (service.reschedule(task.id, now.plusSeconds(3720)) as Outcome.Failure).code)
+            assertTrue(service.due(now.plusSeconds(600)).value().none { it.task.id == task.id })
         }
     }
 

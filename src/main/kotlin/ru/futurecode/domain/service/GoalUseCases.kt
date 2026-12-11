@@ -29,13 +29,12 @@ class GoalUseCases(unitOfWork: UnitOfWork, private val clock: Clock) : GoalServi
         if (status == GoalStatus.COMPLETED) {
             reject(ErrorCode.INVALID_STATUS, "Для завершения цели выполните все её этапы.")
         }
-        goals.insert(draft.copy(title = title(draft.title), deadline = draft.deadline.databasePrecision()), now(), status)
+        goals.insert(draft.copy(title = title(draft.title), deadline = draft.deadline.deadlinePrecision(clock.zone)), now(), status)
     }
 
     override suspend fun update(id: Long, draft: GoalDraft, status: GoalStatus?) = transaction.write {
         val goal = goal(id)
-        goal.requireEditable()
-        val deadline = draft.deadline.databasePrecision()
+        val deadline = if (draft.deadline == goal.deadline) goal.deadline else draft.deadline.deadlinePrecision(clock.zone)
         val name = title(draft.title)
         val stages = tasks.list(id)
         if (stages.any { it.deadline > deadline }) {
@@ -47,21 +46,26 @@ class GoalUseCases(unitOfWork: UnitOfWork, private val clock: Clock) : GoalServi
     }
 
     override suspend fun delete(id: Long) = transaction.write {
-        goal(id).requireEditable()
+        goal(id)
         goals.delete(id)
     }
 
     override suspend fun copy(id: Long, newDeadline: Instant) = transaction.write {
         val original = goal(id)
-        val deadline = newDeadline.databasePrecision()
-        val shift = Duration.between(original.deadline, deadline)
+        val deadline = newDeadline.deadlinePrecision(clock.zone)
+        val shift = Duration.between(original.deadline.deadlinePrecision(clock.zone), deadline)
         val drafts = tasks.list(id).map { task ->
             val shifted = try {
-                task.deadline.plus(shift).databasePrecision()
+                task.deadline.plus(shift).deadlinePrecision(clock.zone)
             } catch (_: DateTimeException) {
                 reject(ErrorCode.INVALID_DEADLINE, "Сдвиг срока выходит за пределы поддерживаемых дат.")
             }
             task.position to TaskDraft(task.title, task.description, shifted)
+        }
+        if (drafts.zipWithNext().any { (a, b) ->
+                a.second.deadline >= b.second.deadline || sameDeadlineMinute(a.second.deadline, b.second.deadline, clock.zone)
+            } || drafts.any { it.second.deadline > deadline }) {
+            reject(ErrorCode.INVALID_DEADLINE, "Сроки копии должны различаться по минутам. Измените сроки исходных этапов.")
         }
         val copy = goals.insert(GoalDraft(original.title, original.description, deadline), now())
         copy.details(drafts.map { (position, draft) -> tasks.insert(copy.id, draft, position) })
@@ -80,9 +84,11 @@ class GoalUseCases(unitOfWork: UnitOfWork, private val clock: Clock) : GoalServi
     private fun RepositoryTransaction.transition(goal: Goal, stages: List<Task>, status: GoalStatus): Goal =
         when (goal.status to status) {
             GoalStatus.CREATED to GoalStatus.ACTIVE,
+            GoalStatus.CANCELLED to GoalStatus.ACTIVE -> if (stages.isNotEmpty() && stages.all(Task::completed)) {
+                goal.copy(status = GoalStatus.COMPLETED, completedAt = now())
+            } else goal.copy(status = status, completedAt = null)
             GoalStatus.CREATED to GoalStatus.CANCELLED,
-            GoalStatus.ACTIVE to GoalStatus.CANCELLED,
-            GoalStatus.CANCELLED to GoalStatus.ACTIVE -> goal.copy(status = status, completedAt = null)
+            GoalStatus.ACTIVE to GoalStatus.CANCELLED -> goal.copy(status = status, completedAt = null)
             GoalStatus.ACTIVE to GoalStatus.COMPLETED -> {
                 if (stages.isEmpty() || stages.any { !it.completed }) {
                     reject(ErrorCode.INVALID_STATUS, "Для завершения цели выполните все её этапы.")

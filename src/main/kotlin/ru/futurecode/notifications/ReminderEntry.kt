@@ -5,7 +5,7 @@ import ru.futurecode.domain.model.Reminder
 
 enum class ReminderState(val label: String) {
     PENDING("Ожидает"), SNOOZED("Отложено"), DISMISSED("Закрыто"),
-    COMPLETED("Этап выполнен"), INACTIVE("Цель не активна"), RESCHEDULED("Срок изменён"),
+    COMPLETED("Этап выполнен"), INACTIVE("Цель завершена или отменена"), RESCHEDULED("Срок изменён"),
     UPCOMING("Ожидает срока"),
 }
 

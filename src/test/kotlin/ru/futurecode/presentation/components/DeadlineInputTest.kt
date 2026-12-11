@@ -22,7 +22,7 @@ class DeadlineInputTest {
         val original = Instant.parse("2026-12-05T15:40:53.125Z")
         val input = DeadlineInput.from(original, moscow)
 
-        assertEquals("05.12.2026 18:40", formatDeadline(original, moscow))
+        assertEquals("05.12.2026 18:40:53.125", formatDeadline(original, moscow))
         assertEquals(DeadlineResolution.Valid(original), input.resolve(moscow))
         assertEquals(
             DeadlineResolution.Valid(Instant.parse("2026-12-05T16:30:00Z")),
@@ -40,5 +40,7 @@ class DeadlineInputTest {
         assertNotNull(skipped.timeError)
         assertNotNull(ambiguous.timeError)
         assertEquals(DeadlineResolution.Valid(original), DeadlineInput.from(original, berlin).resolve(berlin))
+        assertEquals("25.10.2026 02:30 +01:00", formatDeadline(original, berlin))
+        assertEquals("25.10.2026 02:30 +02:00", formatDeadline(original.minusSeconds(3600), berlin))
     }
 }

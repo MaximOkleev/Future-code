@@ -6,20 +6,19 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import ru.futurecode.domain.model.GoalStatus
 import ru.futurecode.domain.model.ReportGroup
+import ru.futurecode.domain.model.formatStoredDeadline
 
 suspend fun exportReportCsv(groups: List<ReportGroup>, zone: ZoneId, destination: Path): Unit =
     withContext(Dispatchers.IO) {
         val target = destination.toAbsolutePath().normalize()
         Files.createDirectories(target.parent)
         val temporary = Files.createTempFile(target.parent, ".future-code-report-", ".csv")
-        val dateFormat = DateTimeFormatter.ofPattern("dd.MM.uuuu HH:mm").withZone(zone)
         try {
             Files.newBufferedWriter(temporary, StandardCharsets.UTF_8).use { writer ->
                 writer.write("\uFEFF")
@@ -34,7 +33,7 @@ suspend fun exportReportCsv(groups: List<ReportGroup>, zone: ZoneId, destination
                     val goalFields = listOf(
                         spreadsheetText(group.goal.title),
                         spreadsheetText(group.goal.description),
-                        dateFormat.format(group.goal.deadline),
+                        formatStoredDeadline(group.goal.deadline, zone),
                         group.progress.toString(),
                     )
                     if (group.tasks.isEmpty()) row(goalFields + listOf("", "", "", ""))
@@ -47,7 +46,7 @@ suspend fun exportReportCsv(groups: List<ReportGroup>, zone: ZoneId, destination
                         row(goalFields + listOf(
                             spreadsheetText(task.title),
                             spreadsheetText(task.description),
-                            dateFormat.format(task.deadline),
+                            formatStoredDeadline(task.deadline, zone),
                             state,
                         ))
                     }

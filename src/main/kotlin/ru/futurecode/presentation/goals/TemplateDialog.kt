@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import java.time.Clock
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import ru.futurecode.domain.service.deadlinePrecision
 import ru.futurecode.domain.service.GoalTemplate
 import ru.futurecode.domain.service.goalTemplates
 import ru.futurecode.domain.service.Outcome
@@ -19,7 +20,7 @@ import ru.futurecode.presentation.components.*
 internal fun TemplateDialog(clock: Clock, busy: Boolean, error: String?, onDismiss: () -> Unit, onCreate: (GoalTemplate, String, Instant) -> Unit) {
     var template by remember { mutableStateOf(goalTemplates.first()) }
     var name by remember { mutableStateOf(template.title) }
-    var input by remember { mutableStateOf(DeadlineInput.from(clock.instant().plus(14, ChronoUnit.DAYS), clock.zone)) }
+    var input by remember { mutableStateOf(DeadlineInput.from(clock.instant().plus(14, ChronoUnit.DAYS).deadlinePrecision(clock.zone), clock.zone)) }
     var attempted by remember { mutableStateOf(false) }
     val result = input.resolve(clock.zone)
     val preview = if (result is DeadlineResolution.Valid) previewTemplate(template, result.deadline, clock) else null
