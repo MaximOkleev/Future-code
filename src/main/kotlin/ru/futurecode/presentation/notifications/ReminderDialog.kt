@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -60,6 +62,7 @@ fun ReminderDialog(
     var snoozeMenu by remember(reminder.id) { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
+        modifier = Modifier.widthIn(max = 480.dp),
         shape = RoundedCornerShape(20.dp),
         containerColor = colors.surfaceContainer,
         title = {
@@ -72,9 +75,9 @@ fun ReminderDialog(
             }
         },
         text = {
-            Column(Modifier.fillMaxWidth().heightIn(max = 350.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Surface(Modifier.fillMaxWidth(), color = colors.surfaceContainerLow, shape = RoundedCornerShape(12.dp)) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(reminder.task.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
                         Text("Цель: ${reminder.goalTitle}", color = colors.onSurfaceVariant)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -92,23 +95,22 @@ fun ReminderDialog(
                         Text("Открыть задачу")
                     }
                 }
-                OutlinedButton(onClick = onReschedule, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        UtilityGlyphIcon(UtilityGlyph.CALENDAR, colors.primary)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = onReschedule, enabled = !busy, modifier = Modifier.weight(1f)) {
                         Text("Перенести срок")
                     }
-                }
-                if (onSnooze != null) {
-                    Box(Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { snoozeMenu = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                            Text("Напомнить позже ▾")
-                        }
-                        DropdownMenu(expanded = snoozeMenu && !busy, onDismissRequest = { snoozeMenu = false }) {
-                            listOf(5L, 15L, 30L, 60L).forEach { minutes ->
-                                DropdownMenuItem(text = { Text("Через $minutes мин.") }, onClick = {
-                                    snoozeMenu = false
-                                    onSnooze(minutes)
-                                })
+                    if (onSnooze != null) {
+                        Box(Modifier.weight(1f)) {
+                            OutlinedButton(onClick = { snoozeMenu = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                                Text("Напомнить позже ▾")
+                            }
+                            DropdownMenu(expanded = snoozeMenu && !busy, onDismissRequest = { snoozeMenu = false }) {
+                                listOf(5L, 15L, 30L, 60L).forEach { minutes ->
+                                    DropdownMenuItem(text = { Text("Через $minutes мин.") }, onClick = {
+                                        snoozeMenu = false
+                                        onSnooze(minutes)
+                                    })
+                                }
                             }
                         }
                     }
@@ -122,17 +124,15 @@ fun ReminderDialog(
             }
         },
         confirmButton = {
-            Column {
-            if (onCenter != null) {
-                TextButton(onClick = onCenter, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Все уведомления") }
-            }
-            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    UtilityGlyphIcon(UtilityGlyph.CLOSE, colors.onSurfaceVariant)
+            TextButton(onClick = onDismiss, enabled = !busy) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    UtilityGlyphIcon(UtilityGlyph.CLOSE, colors.onSurfaceVariant, Modifier.size(16.dp))
                     Text("Закрыть", color = colors.onSurfaceVariant)
                 }
             }
-            }
+        },
+        dismissButton = {
+            if (onCenter != null) TextButton(onClick = onCenter, enabled = !busy) { Text("Все уведомления") }
         },
     )
 }

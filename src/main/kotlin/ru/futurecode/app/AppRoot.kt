@@ -72,7 +72,7 @@ fun AppRoot(navigator: Navigator, clock: Clock) {
             error = "Не удалось открыть данные. Проверьте доступ к папке, свободное место и не открыто ли приложение в другом окне."
         } finally {
             store = null
-            try { opened?.close() } finally { session?.close() }
+            session.use { opened?.close() }
         }
     }
     val ready = store
@@ -122,14 +122,12 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock,
     val shown = remember(store) { mutableSetOf<Long>() }
     var restorePending by remember(store) { mutableStateOf(restore.isPending()) }
     var restoreCandidate by remember { mutableStateOf<Path?>(null) }
-    var achievementOpen by remember { mutableStateOf(false) }
-    val message: (String) -> Unit = { value ->
-        if (value == "Цель достигнута. Отличная работа!") {
-            notification?.let { shown.remove(it.id) }
-            notification = null
-            achievementOpen = true
-        }
-        else scope.launch { snackbar.showSnackbar(value) }
+    var achievementTitle by remember { mutableStateOf<String?>(null) }
+    val message: (String) -> Unit = { value -> scope.launch { snackbar.showSnackbar(value) } }
+    val showAchievement: (String) -> Unit = { title ->
+        notification?.let { shown.remove(it.id) }
+        notification = null
+        achievementTitle = title
     }
     LaunchedEffect(startupNotice) { startupNotice?.let { snackbar.showSnackbar(it) } }
     val openGoal: (Long) -> Unit = {
@@ -215,11 +213,11 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock,
         }
     }
     fun refresh() { poll++ }
-    LaunchedEffect(modalGate.blocked, achievementOpen, request, restoreCandidate, choosingFile, savingFile) {
-        if (!modalGate.blocked && !achievementOpen && request == null && restoreCandidate == null && !choosingFile && !savingFile) refresh()
+    LaunchedEffect(modalGate.blocked, achievementTitle, request, restoreCandidate, choosingFile, savingFile) {
+        if (!modalGate.blocked && achievementTitle == null && request == null && restoreCandidate == null && !choosingFile && !savingFile) refresh()
     }
     fun openCenter() {
-        if (notificationBusy || reschedule != null || modalGate.blocked || achievementOpen || restoreCandidate != null || request != null || pendingSave != null || choosingFile || savingFile) return
+        if (notificationBusy || reschedule != null || modalGate.blocked || achievementTitle != null || restoreCandidate != null || request != null || pendingSave != null || choosingFile || savingFile) return
         entries.filter { it.state == ReminderState.PENDING }.forEach { shown.add(it.reminder.id) }
         notification = null
         notificationError = null
@@ -269,7 +267,7 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock,
                         if (!notificationBusy && reschedule == null) {
                             val old = notification
                             val retained = due.firstOrNull { it.id == old?.id }
-                            val candidate = retained ?: if (old == null && !centerOpen && !choosingFile && pendingSave == null && !savingFile && !modalGate.blocked && !achievementOpen && request == null && restoreCandidate == null) due.firstOrNull { it.id !in shown } else null
+                            val candidate = retained ?: if (old == null && !centerOpen && !choosingFile && pendingSave == null && !savingFile && !modalGate.blocked && achievementTitle == null && request == null && restoreCandidate == null) due.firstOrNull { it.id !in shown } else null
                             if (candidate?.id != old?.id) notificationError = null
                             notification = candidate
                             candidate?.let { shown.add(it.id) }
@@ -288,7 +286,7 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock,
                 Screen.DASHBOARD -> DashboardScreen(goals, tasks, clock, store.changes, openGoal)
                 Screen.GOALS -> GoalsScreen(goals, tasks, clock, store.changes, request, {
                     if (request == it) request = null
-                }, message, templates)
+                }, message, showAchievement, templates)
                 Screen.STATISTICS -> StatisticsScreen(statistics, clock, store.changes)
                 Screen.CALENDAR -> CalendarScreen(goals, tasks, clock, store.changes, openGoal)
                 Screen.HISTORY -> HistoryScreen(goals, tasks, clock, store.changes, openGoal)
@@ -313,8 +311,9 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock,
             }, confirmLabel = "Подготовить восстановление", destructive = true)
         }
     }
-    if (achievementOpen && !modalGate.blocked && notification == null && reschedule == null && !centerOpen && pendingSave == null && restoreCandidate == null && !choosingFile && !savingFile) {
-        FutureCodeTheme(theme) { AchievementDialog { achievementOpen = false } }
+    val achieved = achievementTitle
+    if (achieved != null && !modalGate.blocked && notification == null && reschedule == null && !centerOpen && pendingSave == null && restoreCandidate == null && !choosingFile && !savingFile) {
+        FutureCodeTheme(theme) { AchievementDialog(achieved) { achievementTitle = null } }
     }
     pendingSave?.let { request ->
         FutureCodeTheme(theme) {
@@ -340,7 +339,7 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock,
         }
     }
     val current = notification
-    if (current != null && reschedule == null && !centerOpen && !modalGate.blocked && !achievementOpen && restoreCandidate == null && pendingSave == null && !choosingFile && !savingFile) {
+    if (current != null && reschedule == null && !centerOpen && !modalGate.blocked && achievementTitle == null && restoreCandidate == null && pendingSave == null && !choosingFile && !savingFile) {
         FutureCodeTheme(theme) {
             ReminderDialog(
                 reminder = current,
@@ -359,7 +358,7 @@ private fun ConnectedApp(store: SqliteStore, navigator: Navigator, clock: Clock,
                 onComplete = {
                     runReminderAction({ reminders.complete(current.task.id) }) { result ->
                         finishReminder()
-                        if (result.goalJustCompleted) message("Цель достигнута. Отличная работа!")
+                        if (result.goalJustCompleted) showAchievement(current.goalTitle)
                     }
                 },
                 onDismiss = { runReminderAction({ reminders.dismiss(current.id) }) { finishReminder() } },

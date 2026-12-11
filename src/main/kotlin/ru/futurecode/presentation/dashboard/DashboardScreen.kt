@@ -22,7 +22,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +50,7 @@ import ru.futurecode.domain.service.GoalService
 import ru.futurecode.domain.service.Outcome
 import ru.futurecode.domain.service.TaskService
 import ru.futurecode.presentation.components.EmptyState
+import ru.futurecode.presentation.components.RetryErrorRow
 import ru.futurecode.presentation.components.FutureGlyph
 import ru.futurecode.presentation.components.FutureGlyphTile
 import ru.futurecode.presentation.components.FutureProgressTrack
@@ -117,10 +117,7 @@ fun DashboardScreen(
         ) {
             if (loading && details.isEmpty()) CircularProgressIndicator()
             error?.let { failure ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(failure, Modifier.weight(1f), color = colors.error)
-                    OutlinedButton(onClick = { revision++ }) { Text("Повторить") }
-                }
+                RetryErrorRow(failure) { revision++ }
             }
 
             if (!loading || details.isNotEmpty()) {

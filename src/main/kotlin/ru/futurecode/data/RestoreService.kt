@@ -14,7 +14,7 @@ import org.sqlite.SQLiteConfig
 
 internal class DatabaseSession private constructor(private val channel: FileChannel, private val lock: FileLock) : AutoCloseable {
     override fun close() {
-        try { lock.release() } finally { channel.close() }
+        channel.use { lock.release() }
     }
     companion object {
         fun acquire(database: Path): DatabaseSession {

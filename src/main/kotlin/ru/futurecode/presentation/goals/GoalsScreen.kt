@@ -68,6 +68,7 @@ import ru.futurecode.domain.service.Outcome
 import ru.futurecode.domain.service.TaskService
 import ru.futurecode.presentation.components.ConfirmDialog
 import ru.futurecode.presentation.components.EmptyState
+import ru.futurecode.presentation.components.RetryErrorRow
 import ru.futurecode.presentation.components.FutureGlyph
 import ru.futurecode.presentation.components.FutureGlyphTile
 import ru.futurecode.presentation.components.FutureProgressTrack
@@ -100,6 +101,7 @@ fun GoalsScreen(
     openRequest: GoalOpenRequest?,
     onRequestHandled: (GoalOpenRequest) -> Unit,
     onMessage: (String) -> Unit,
+    onAchievement: (String) -> Unit,
     templates: GoalTemplateUseCases? = null,
 ) {
     var goals by remember { mutableStateOf<List<Goal>>(emptyList()) }
@@ -230,10 +232,7 @@ fun GoalsScreen(
                 TextButton(onClick = { selectedId = null; details = null }, enabled = !busy) { Text("← Все цели") }
             }
             loadError?.let { failure ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(failure, Modifier.weight(1f), color = colors.error)
-                    OutlinedButton(onClick = { revision++ }) { Text("Повторить") }
-                }
+                RetryErrorRow(failure) { revision++ }
             }
             val current = details?.takeIf { it.goal.id == selectedId }
             if (selectedId == null) {
@@ -318,7 +317,7 @@ fun GoalsScreen(
                                             is Outcome.Failure -> result.message
                                             is Outcome.Success -> {
                                                 if (goal.status != GoalStatus.COMPLETED && result.value.goal.status == GoalStatus.COMPLETED) {
-                                                    onMessage("Цель достигнута. Отличная работа!")
+                                                    onAchievement(goal.title)
                                                 }
                                                 null
                                             }
@@ -374,7 +373,7 @@ fun GoalsScreen(
                                     when (val result = taskService.setCompleted(task.id, completed)) {
                                         is Outcome.Failure -> result.message
                                         is Outcome.Success -> {
-                                            if (result.value.goalJustCompleted) onMessage("Цель достигнута. Отличная работа!")
+                                            if (result.value.goalJustCompleted) onAchievement(goal.title)
                                             null
                                         }
                                     }
@@ -390,7 +389,7 @@ fun GoalsScreen(
                                             is Outcome.Failure -> latest.message
                                             is Outcome.Success -> {
                                                 if (goal.status != GoalStatus.COMPLETED && latest.value.goal.status == GoalStatus.COMPLETED) {
-                                                    onMessage("Цель достигнута. Отличная работа!")
+                                                    onAchievement(goal.title)
                                                 }
                                                 null
                                             }
