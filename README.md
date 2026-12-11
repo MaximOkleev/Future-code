@@ -7,6 +7,18 @@ FutureCode — настольное приложение для Windows, кот�
 
 **Версия исходников:** 1.4.1. **Последний подтверждённый базовый выпуск:** [1.4.0](https://github.com/MaximOkleev/Future-code/releases/tag/v1.4.0), коммит `e3c6f32`. Версия 1.4.1 исправляет замечания приёмки по срокам, напоминаниям и операциям с целями. Актуальные опубликованные сборки доступны в [Releases](https://github.com/MaximOkleev/Future-code/releases/latest).
 
+## Интерфейс
+
+![Главная](docs/screenshots/dashboard.png)
+
+| | |
+| --- | --- |
+| ![Список целей](docs/screenshots/goals.png)<br>Список целей | ![Карточка цели](docs/screenshots/goal-details.png)<br>Карточка цели и её этапы |
+| ![Форма новой цели](docs/screenshots/goal-editor.png)<br>Создание цели | ![Статистика](docs/screenshots/statistics.png)<br>Отчёт по активным целям |
+| ![Диалог напоминания](docs/screenshots/reminder.png)<br>Напоминание о сроке | ![Диалог завершения](docs/screenshots/achievement.png)<br>Завершение цели |
+| ![Календарь](docs/screenshots/calendar.png)<br>Календарь сроков | ![История](docs/screenshots/history.png)<br>История достижений |
+| ![Настройки](docs/screenshots/settings.png)<br>Настройки приложения | |
+
 ## Возможности
 
 | Раздел | Возможности |
@@ -19,16 +31,6 @@ FutureCode — настольное приложение для Windows, кот�
 | История | Завершённые цели и их этапы |
 | Напоминания | Открытие задачи, перенос срока, выполнение, закрытие и откладывание уведомления |
 | Настройки | Светлая и тёмная темы, интервал напоминаний, CSV, резервное копирование и восстановление |
-
-## Интерфейс
-
-Иллюстрации интерфейса предыдущего состояния проекта; отдельные элементы текущей версии могут отличаться.
-
-![Главная](docs/screenshots/dashboard.png)
-
-![Статистика и диаграммы](docs/screenshots/statistics.png)
-
-![Центр уведомлений](docs/screenshots/notifications.png)
 
 ## Установка и запуск
 
